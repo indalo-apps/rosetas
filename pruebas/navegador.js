@@ -6,6 +6,7 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const URL0 = 'http://127.0.0.1:8765/';
 global.GEO = require('../src/js/geometria.js');
 const IDS = require('../src/js/patrones.js').map(p => p.id);
+const alPrincipio = async p => { while (!(await p.isDisabled('#ant'))) await p.click('#ant'); };
 let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); };
 async function axe(p, donde) {
   await p.addScriptTag({ content: AXE });
@@ -85,9 +86,33 @@ async function axe(p, donde) {
         if (!(copias[0] > 1 && copias[1] === 1)) fallo(`${id}: la pieza no se pinta en todas sus copias (${copias})`); else ok++;
         await p.click('#desh'); if (await p.getAttribute('#dib path.cara', 'fill') !== antes) fallo(`${id}: Deshacer no devuelve el color`); else ok++;
       }
+      if (et === 'trazar' && tema === 'light' && nombre === 'ordenador') {
+        // 1.6: medidas en cada paso, con la figura de partida en el papel en el paso 1
+        await p.goto(URL0 + `#e/${id}/trazar`); await p.waitForTimeout(100); await alPrincipio(p); await p.click('#sig');
+        const m1 = await p.evaluate(() => { const c = document.getElementById('med-paso'); return [c.hidden, c.textContent, !!c.querySelector('svg[role="img"]')]; });
+        if (m1[0] || !/Radio de la circunferencia/.test(m1[1]) || !/Centro/.test(m1[1]) || !m1[2]) fallo(`${id}: el paso 1 no da las medidas ni la figura en el papel`); else ok++;
+        let marcas = 0; const np = await p.evaluate(i => PATRONES.find(x => x.id === i).pasos.length, id);
+        for (let k = 1; k < np; k++) { await p.click('#sig'); if (/Marcas en los lados/.test(await p.textContent('#med-paso'))) marcas++; }
+        if (['el-cairo', 'magrebi', 'lisboa-rabat', 'malaga'].includes(id) && !(marcas >= 2)) fallo(`${id}: faltan las marcas en los lados de las líneas guía (${marcas} pasos)`); else ok++;
+      }
       if (et === 'papel' && tema === 'light' && nombre === 'ordenador') {
+        // 1.6: tamaño de la pieza por radio, lado, columnas o la más grande que quepa
+        await p.click('#pt [data-v="lado"]'); await p.fill('#pv', '5'); await p.waitForTimeout(50);
+        if (!/lado (corto )?5,0 cm/.test(await p.textContent('#pt-txt'))) fallo(`${id}: el tamaño por el lado no da 5 cm de lado`); else ok++;
+        await p.click('#pt [data-v="columnas"]'); await p.fill('#pv', '3'); await p.waitForTimeout(50);
+        if (!/caben unas 3 columnas/.test(await p.textContent('#pt-txt'))) fallo(`${id}: con 3 columnas no caben 3 columnas`); else ok++;
+        await p.click('#pt [data-v="radio"]'); await p.fill('#pv', '40'); await p.waitForTimeout(50);
+        if (await p.isHidden('#pt-aviso')) fallo(`${id}: una pieza enorme no avisa de que no cabe`); else ok++;
+        await p.click('#pq [data-v="lapiz"]'); if (!(await p.isDisabled('#pdf'))) fallo(`${id}: deja hacer la plantilla de una pieza que no cabe`); else ok++;
+        await axe(p, `${id}/papel con aviso (${nombre})`);
+        await p.click('#pt-max'); if (!(await p.isHidden('#pt-aviso')) || await p.isDisabled('#pdf')) fallo(`${id}: «la más grande que quepa» no arregla el aviso`); else ok++;
+        // Las medidas de Trazar siguen el tamaño elegido
+        await p.click('#pt [data-v="radio"]'); await p.fill('#pv', '5'); await p.goto(URL0 + `#e/${id}/trazar`); await p.waitForTimeout(100); await alPrincipio(p); await p.click('#sig');
+        if (!/Radio de la circunferencia\s*5,0 cm/.test(await p.textContent('#med-paso'))) fallo(`${id}: Trazar no usa el tamaño elegido en «En papel»`); else ok++;
+        await p.goto(URL0 + `#e/${id}/papel`); await p.waitForTimeout(100);
         for (const q of ['mosaico', 'lapiz', 'dibujo']) {
           await p.click(`#pq [data-v="${q}"]`);
+          if (await p.isDisabled('#pdf')) { fallo(`${id}: el botón del PDF (${q}) está desactivado`); continue; }
           const tam = await p.evaluate(() => new Promise(ok => { const o = URL.createObjectURL; URL.createObjectURL = b => { ok(b.size); URL.createObjectURL = o; return o.call(URL, b); }; document.getElementById('pdf').click(); }));
           if (!(tam > 500)) fallo(`${id}: la plantilla en PDF (${q}) sale vacía`); else ok++;
         }

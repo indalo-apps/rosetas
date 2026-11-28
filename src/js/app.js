@@ -199,9 +199,9 @@
       $('ant').disabled = pos === 0;
       $('sig').textContent = objetivo ? 'Empezar ›' : fin ? 'Siguiente: teselar ›' : 'Siguiente ›';
       $('fila-lapiz').hidden = !fin; $('fila-hecho').hidden = !fin;
-      // Medidas en cm de este paso, si se ha elegido papel
-      const m = medidasPaso(pat, pos - 1);
-      $('med-paso').hidden = !m; if (m) $('med-paso').innerHTML = `<h3 style="margin-top:0">Medidas para tu papel</h3><ul class="medidas">${m}</ul><p class="muted" style="margin:6px 0 0">Con el papel elegido en «En papel».</p>`;
+      // Medidas en cm de este paso, para el papel y el tamaño de pieza elegidos en «En papel»
+      const m = tarjetaMedidas(pat, pos - 1);
+      $('med-paso').hidden = !m; $('med-paso').innerHTML = m;
       if (fin && !st.trazada) { st.trazada = true; }
       st.paso = pos; guardar();
     }
@@ -512,17 +512,30 @@
     return 'Descargado: ' + nombre;
   }
 
-  // ---------- 3 · En papel ----------
+  // ---------- 4 · En papel ----------
   const PAPELES = { A5: [14.8, 21], A4: [21, 29.7], A3: [29.7, 42] };
   const papelElegido = () => Object.assign({ p: 'A4', o: 'v', m: 2, w: 30, h: 30 }, EST.papel || {});
+  // Lados distintos del borde de la pieza (en radios), de menor a mayor
+  const ladosPieza = pat => [...new Set(pat.borde.v.map((p, i) => GEO.dist(p, pat.borde.v[(i + 1) % pat.borde.v.length]).toFixed(6)))].map(Number).sort((a, b) => a - b);
+  const nombreLado = (pat, i, n) => n > 1 ? `Lado ${i ? 'largo' : 'corto'} de la pieza (${pat.pieza})` : `Lado de la pieza (${pat.pieza})`;
+  // Paso horizontal (sx) y vertical (sy) de la red de la pieza, en radios: los mismos que en Teselar
+  const RED = {}, red = pat => RED[pat.id] || (RED[pat.id] = piezasMosaico(pat, 1, 1));
+  // Tamaño de la pieza: por el radio (cm), por el lado (cm), por las columnas que caben a lo ancho o la más grande que quepa
+  const MODOS = { radio: 'Radio', lado: 'Lado', columnas: 'Columnas', hoja: 'La más grande' };
+  const tamPieza = pat => { const st = PP(pat.id), t = st.tam; return t && MODOS[t.modo] ? t : { modo: 'radio', v: +st.radioMos || pat.radio }; };
   function medidas(pat) {
     const P = papelElegido(); let [w, h] = P.p === 'medida' ? [+P.w || 30, +P.h || 30] : PAPELES[P.p];
     if (P.p !== 'medida' && P.o === 'h') [w, h] = [h, w];
-    const m = Math.max(0, +P.m || 0), R = Math.max(0, (Math.min(w, h) - 2 * m) / 2 / pat.vista);
-    return { w, h, m, R, cx: w / 2, cy: h / 2, P };
+    const m = Math.max(0, +P.m || 0), uw = Math.max(0, w - 2 * m), uh = Math.max(0, h - 2 * m), Rmax = Math.min(uw, uh) / 2 / pat.vista;
+    // Sin elegir nada: el radio de Samira Mian, o menos si así no cabe la pieza en el papel
+    const t = PP(pat.id).tam || PP(pat.id).radioMos ? tamPieza(pat) : { modo: 'radio', v: Math.max(0.5, Math.min(pat.radio, Math.floor(Rmax * 2) / 2)), auto: true };
+    const v = +t.v || 0, { sx, sy } = red(pat);
+    let R = t.modo === 'lado' ? v / ladosPieza(pat)[0] : t.modo === 'columnas' ? uw / (Math.max(1, Math.round(v)) * sx) : t.modo === 'hoja' ? Rmax : v;
+    if (!(R > 0)) R = pat.radio;
+    R = Math.min(60, Math.max(0.3, R));
+    return { w, h, m, R, Rmax, t, cabe: R <= Rmax + 1e-9, cols: Math.floor(uw / (R * sx) + 1e-9), filas: Math.floor(uh / (R * sy) + 1e-9), ok: Rmax > 0.3 && uw > 1 && uh > 1, cx: w / 2, cy: h / 2, P };
   }
-  // Lados distintos del borde de la pieza (en radios)
-  const ladosPieza = pat => [...new Set(pat.borde.v.map((p, i) => GEO.dist(p, pat.borde.v[(i + 1) % pat.borde.v.length]).toFixed(6)))].map(Number);
+  const nombrePapel = M => M.P.p === 'medida' ? `papel de ${String(+M.w.toFixed(1)).replace('.', ',')} × ${cm(M.h)}` : `${M.P.p} ${M.P.o === 'h' ? 'horizontal' : 'vertical'}`;
   // Recorta el tramo a-b al rectángulo [x0,x1]×[y0,y1] (Liang-Barsky); null si queda fuera
   function recortar(a, b, x0, x1, y0, y1) {
     let t0 = 0, t1 = 1; const dx = b.x - a.x, dy = b.y - a.y;
@@ -543,18 +556,53 @@
     }
     return { tinta, bordes };
   }
-  // Aberturas del compás de cada paso (las circunferencias de los pasos, salvo la de partida)
-  function compases(pat) {
-    const o = [];
-    pat.pasos.forEach((p, k) => { if (k === 0) return; const rs = [...new Set((p.cons || []).filter(e => e.t === 'c').map(e => e.r.toFixed(6)))]; rs.forEach(r => o.push([k + 1, +r])); });
+  // Distancia (en radios) del punto p a la esquina más cercana de su lado de la pieza; null si p no está en el borde
+  function enBorde(pat, p) {
+    const v = pat.borde.v;
+    for (let i = 0; i < v.length; i++) {
+      const a = v[i], b = v[(i + 1) % v.length], ab = GEO.sub(b, a), L = GEO.len(ab), u = GEO.dot(GEO.sub(p, a), ab) / L / L;
+      if (u < -1e-6 || u > 1 + 1e-6 || GEO.dist(p, GEO.add(a, GEO.mul(ab, u))) > 1e-5) continue;
+      return Math.min(u, 1 - u) * L;
+    }
+    return null;
+  }
+  const mismo = (p, q) => GEO.dist(p, q) < 1e-6;
+  const esLado = (pat, e) => e.t === 'l' && pat.borde.v.some((a, i) => { const b = pat.borde.v[(i + 1) % pat.borde.v.length]; return (mismo(e.a, a) && mismo(e.b, b)) || (mismo(e.a, b) && mismo(e.b, a)); });
+  const radiosDe = p => (p.cons || []).filter(e => e.t === 'c' || e.t === 'k').map(e => e.r);
+  const lista = vs => { const s = [...new Set(vs.filter(x => x >= 0.05).sort((a, b) => a - b).map(x => x.toFixed(1).replace('.', ',')))]; return s.length ? s.join(' · ') + '\u00a0cm' : ''; };
+  // Medidas en cm de un paso (paso 1 = k 0): [qué, cuánto]. Sale en Trazar y en «En papel».
+  function medidasDe(pat, k, M) {
+    const p = pat.pasos[k] || {}, o = [], cons = p.cons || [];
+    if (k === 0) return [['Radio de la circunferencia', cm(M.R)]];
+    // Abertura del compás (circunferencias, arcos y marcas de este paso)
+    let antes = null; for (let j = k - 1; j >= 0 && antes === null; j--) { const r = radiosDe(pat.pasos[j]); if (r.length) antes = r[r.length - 1]; }
+    [...new Set(radiosDe(p).map(r => r.toFixed(6)))].map(Number).forEach(r => o.push([Math.abs(r - (antes ?? -9)) < 1e-6 ? 'Abertura del compás (la misma)' : 'Abertura del compás', cm(r * M.R)]));
+    // Lados de la pieza, si se dibujan en este paso
+    const ls = cons.filter(e => esLado(pat, e)), yaLados = pat.pasos.slice(0, k).some(q => (q.cons || []).filter(e => esLado(pat, e)).length >= 2);
+    if (ls.length >= 2 && !yaLados) { const L = ladosPieza(pat); L.forEach((l, i) => o.push([nombreLado(pat, i, L.length), cm(l * M.R)])); }
+    // Líneas que van de lado a lado: dónde cortan los lados, medido desde la esquina más cercana
+    const ds = cons.filter(e => e.t === 'l' && !esLado(pat, e)).flatMap(e => { const a = enBorde(pat, e.a), b = enBorde(pat, e.b); return a === null || b === null ? [] : [a, b]; }).map(d => d * M.R);
+    const t = lista(ds); if (t) o.push(['Marcas en los lados, desde la esquina más cercana', t]);
     return o;
   }
-  function medidasPaso(pat, k) {
-    if (!EST.papel || k < 0) return '';
-    const M = medidas(pat), p = pat.pasos[k];
-    if (k === 0) return `<li><span>Radio de la circunferencia</span><b>${cm(M.R)}</b></li><li><span>Centro: desde el borde izquierdo</span><b>${cm(M.cx)}</b></li><li><span>Centro: desde el borde de arriba</span><b>${cm(M.cy)}</b></li>`;
-    const rs = [...new Set((p.cons || []).filter(e => e.t === 'c').map(e => e.r.toFixed(6)))];
-    return rs.map(r => `<li><span>Abertura del compás</span><b>${cm(+r * M.R)}</b></li>`).join('');
+  // El papel con la circunferencia de partida en su sitio (paso 1 de Trazar)
+  function figuraPartida(M) {
+    const s = 130 / Math.max(M.w, M.h), W = M.w * s, H = M.h * s, cx = M.cx * s, cy = M.cy * s, R = M.R * s, mm = M.m * s, f2 = v => +v.toFixed(1);
+    return `<div class="papel-vista mt"><svg viewBox="-3 -3 ${f2(W + 6)} ${f2(H + 6)}" width="${f2(W + 6)}" height="${f2(H + 6)}" role="img" aria-label="Dónde va la circunferencia en tu papel: en el centro, con radio ${cm(M.R)}${M.cabe ? '' : '; la pieza no cabe entera'}">
+      <rect width="${f2(W)}" height="${f2(H)}" fill="#fff" stroke="#8a8478"/><rect x="${f2(mm)}" y="${f2(mm)}" width="${f2(Math.max(0, W - 2 * mm))}" height="${f2(Math.max(0, H - 2 * mm))}" fill="none" stroke="#b9b2a5" stroke-dasharray="3 2"/>
+      <circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(R)}" fill="none" stroke="#1f1d1a" stroke-width="1.2"/><path d="M${f2(cx - 4)} ${f2(cy)}h8M${f2(cx)} ${f2(cy - 4)}v8" stroke="#b3261e" stroke-width="1.2"/>
+      <line x1="0" y1="${f2(cy)}" x2="${f2(cx - 5)}" y2="${f2(cy)}" stroke="#b3261e" stroke-dasharray="2 2"/><line x1="${f2(cx)}" y1="0" x2="${f2(cx)}" y2="${f2(cy - 5)}" stroke="#b3261e" stroke-dasharray="2 2"/></svg></div>`;
+  }
+  // Tarjeta «Medidas en tu papel» de cada paso de Trazar
+  function tarjetaMedidas(pat, k) {
+    if (k < 0) return '';
+    const M = medidas(pat); if (!M.ok) return '';
+    const L = medidasDe(pat, k, M); if (!L.length) return '';
+    if (k === 0) L.push(['Centro: desde el borde izquierdo', cm(M.cx)], ['Centro: desde el borde de arriba', cm(M.cy)]);
+    return `<h3 style="margin-top:0">Medidas en tu papel</h3><p class="muted" style="margin:0">${nombrePapel(M)}, pieza de radio ${cm(M.R)}.</p>
+      ${M.cabe ? '' : `<p class="aviso">⚠️ La pieza entera no cabe en este papel: como mucho, radio ${cm(M.Rmax)}.</p>`}
+      <ul class="medidas">${L.map(([a, b]) => `<li><span>${a}</span><b${/·/.test(b) ? ' class="largo"' : ''}>${b}</b></li>`).join('')}</ul>${k === 0 ? figuraPartida(M) : ''}
+      <p style="margin:8px 0 0"><a href="#e/${pat.id}/papel">Cambiar el papel o el tamaño de la pieza ›</a></p>`;
   }
   function papel(pat) {
     const P = papelElegido(), st = PP(pat.id);
@@ -567,12 +615,19 @@
             <div id="pori"><p class="mt" style="margin-bottom:4px">Orientación</p><div class="ops" role="group" aria-label="Orientación" id="po"><button data-v="v">Vertical</button><button data-v="h">Horizontal</button></div></div>
             <label class="campo mt">Margen alrededor (cm)<input type="number" id="pm" min="0" max="20" step="0.5" inputmode="decimal"></label>
           </section>
+          <section class="tarj"><h2 style="margin-top:0">Tamaño de la pieza</h2>
+            <p style="margin:0 0 4px">Elegir por</p><div class="ops" role="group" aria-label="Elegir el tamaño de la pieza por" id="pt">${Object.entries(MODOS).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
+            <label class="campo mt" id="pv-f"><span id="pv-l"></span><input type="number" id="pv" inputmode="decimal"></label>
+            <p id="pt-txt" style="margin:8px 0 0"></p>
+            <div class="aviso" id="pt-aviso" hidden><p style="margin:0" id="pt-aviso-t"></p><div class="ops mt"><button id="pt-max">Usar la más grande que quepa</button></div></div>
+            <p class="muted" style="margin:8px 0 0">Samira Mian propone un radio de ${String(pat.radio).replace('.', ',')} cm para un mosaico en A3.</p>
+            <div class="ops mt"><button id="pt-sm">Usar el radio de Samira Mian</button></div>
+          </section>
           <section class="tarj"><h2 style="margin-top:0">Medidas para dibujarla</h2><ul class="medidas" id="lista"></ul></section>
           <section class="tarj"><h2 style="margin-top:0">Plantilla a tamaño real</h2>
             <p class="muted" style="margin-top:0">Un PDF de tu papel para imprimir al 100 % (sin «ajustar a la página»). Lleva una raya de 5 cm para comprobar la escala.</p>
             <div class="ops" role="group" aria-label="Qué lleva la plantilla" id="pq"><button data-v="lapiz">Líneas de lápiz de la pieza</button><button data-v="dibujo">Pieza terminada en gris</button><button data-v="mosaico">Mosaico repetido</button></div>
-            <div id="pmos" class="mt"><label class="campo">Radio de la circunferencia de la pieza (cm)<input type="number" id="pr" min="1" max="30" step="0.5" inputmode="decimal"></label>
-              <p class="muted" style="margin:6px 0 0">Samira Mian propone ${String(pat.radio).replace('.', ',')} cm para un mosaico en A3. La plantilla llena tu hoja con la pieza repetida; el borde de cada pieza va a rayas finas.</p></div>
+            <p class="muted" id="pmos" style="margin:8px 0 0">La plantilla llena tu hoja con la pieza repetida, del tamaño elegido; el borde de cada pieza va a rayas finas.</p>
             <div class="ops mt"><button class="prim" id="pdf">📄 Descargar el PDF</button></div>
             <p class="msg" id="pdf-msg" role="status" aria-live="polite"></p>
             <label class="fila"><input type="checkbox" id="hecho"> Lo he dibujado en papel</label>
@@ -581,9 +636,22 @@
         <div class="lienzo" style="order:1"><div class="papel-vista" id="vista"></div></div>
       </div>`;
     let que = ['lapiz', 'dibujo', 'mosaico'].includes(st.plantilla) ? st.plantilla : 'mosaico';
-    const radioMos = () => Math.min(30, Math.max(1, +st.radioMos || pat.radio));
-    $('pr').value = radioMos();
-    $('pr').oninput = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (!isNaN(v) && v >= 1) { st.radioMos = Math.min(30, v); guardar(); pintar(); } };
+    // Tamaño de la pieza: al cambiar de modo, el valor nuevo da la misma pieza que había
+    const LADOS = ladosPieza(pat);
+    const ponerTam = (modo, v) => { st.tam = { modo, v }; delete st.radioMos; guardar(); };
+    const valorEn = (modo, M) => modo === 'radio' ? +M.R.toFixed(1) : modo === 'lado' ? +(M.R * LADOS[0]).toFixed(1) : modo === 'columnas' ? Math.max(1, M.cols) : 0;
+    const campoTam = () => {
+      const M = medidas(pat), t = M.t, col = t.modo === 'columnas';
+      $('pv-f').hidden = t.modo === 'hoja';
+      $('pv-l').textContent = t.modo === 'radio' ? 'Radio de la circunferencia (cm)' : t.modo === 'lado' ? (LADOS.length > 1 ? `Lado corto del ${pat.pieza} (cm)` : `Lado del ${pat.pieza} (cm)`) : 'Piezas a lo ancho del papel (columnas)';
+      Object.assign($('pv'), col ? { min: 1, max: 40, step: 1 } : { min: 0.5, max: 60, step: 0.1 });
+      $('pv').value = t.modo === 'hoja' ? '' : col ? Math.max(1, Math.round(+t.v || 1)) : +(+t.v || valorEn(t.modo, M)).toFixed(1);
+    };
+    $('pt').onclick = e => { const b = e.target.closest('button'); if (!b) return; const M = medidas(pat); ponerTam(b.dataset.v, valorEn(b.dataset.v, M)); campoTam(); pintar(); };
+    $('pv').oninput = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (!isNaN(v) && v > 0) { ponerTam(medidas(pat).t.modo, v); pintar(); } };
+    $('pt-max').onclick = () => { ponerTam('hoja', 0); campoTam(); pintar(); $('pt').querySelector('[data-v="hoja"]').focus(); };
+    $('pt-sm').onclick = () => { ponerTam('radio', pat.radio); campoTam(); pintar(); };
+    campoTam();
     $('pw').value = P.w; $('ph').value = P.h; $('pm').value = P.m;
     $('hecho').checked = !!st.enPapel; $('hecho').onchange = e => { st.enPapel = e.target.checked; guardar(); };
     const cambiar = (k, v) => { EST.papel = Object.assign(papelElegido(), { [k]: v }); guardar(); pintar(); };
@@ -597,16 +665,19 @@
       $('po').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === Q.o));
       $('pq').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === que));
       $('pmed').hidden = Q.p !== 'medida'; $('pori').hidden = Q.p === 'medida'; $('pmos').hidden = que !== 'mosaico';
-      const mos = que === 'mosaico', Rd = mos ? radioMos() : M.R, ok = M.R > 0.5 && M.w - 2 * M.m > 1 && M.h - 2 * M.m > 1;
-      const lados = ladosPieza(pat);
+      const mos = que === 'mosaico', Rd = M.R, ok = M.ok;
+      $('pt').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === M.t.modo));
+      $('pt-txt').textContent = ok ? `Radio ${cm(M.R)} · ${LADOS.map((l, i) => (LADOS.length > 1 ? (i ? 'lado largo ' : 'lado corto ') : 'lado ') + cm(l * M.R)).join(' · ')}. ${M.cols && M.filas ? `En tu papel caben unas ${M.cols} ${M.cols === 1 ? 'columna' : 'columnas'} y ${M.filas} ${M.filas === 1 ? 'fila' : 'filas'} de piezas.` : 'En tu papel no cabe ni una pieza entera.'}` : '';
+      $('pt-aviso').hidden = !ok || M.cabe;
+      $('pt-aviso-t').textContent = `⚠️ La pieza entera no cabe en este papel: como mucho, radio ${cm(M.Rmax)}. La plantilla del mosaico sí se puede hacer.`;
       $('lista').innerHTML = ok ? [
         ['Papel', `${cm(M.w).replace(' cm', '')} × ${cm(M.h)}`],
         [mos ? 'Radio de la circunferencia de cada pieza' : 'Radio de la circunferencia de partida', cm(Rd)],
         ...(mos ? [] : [['Centro: desde el borde izquierdo', cm(M.cx)], ['Centro: desde el borde de arriba', cm(M.cy)]]),
-        ...lados.map((l, i) => [lados.length > 1 ? `Lado ${i ? 'largo' : 'corto'} de la pieza (${pat.pieza})` : `Lado de la pieza (${pat.pieza})`, cm(l * Rd)]),
-        ...compases(pat).map(([k, r]) => [`Paso ${k}: abertura del compás`, cm(r * Rd)])
-      ].map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('') : '<li>El margen es demasiado grande para este papel.</li>';
-      $('pdf').disabled = !ok;
+        ...LADOS.map((l, i) => [nombreLado(pat, i, LADOS.length), cm(l * Rd)]),
+        ...pat.pasos.flatMap((p, k) => k ? medidasDe(pat, k, M).filter(([a]) => !/^Lado/.test(a)).map(([a, b]) => [`Paso ${k + 1}: ${a.charAt(0).toLowerCase() + a.slice(1)}`, b]) : [])
+      ].map(([a, b]) => `<li><span>${a}</span><b${/·/.test(b) ? ' class="largo"' : ''}>${b}</b></li>`).join('') : '<li>El margen es demasiado grande para este papel.</li>';
+      $('pdf').disabled = !ok || (!mos && !M.cabe);
       // Vista del papel a escala
       const s = 300 / Math.max(M.w, M.h), W = M.w * s, H = M.h * s, cx = M.cx * s, cy = M.cy * s, R = M.R * s;
       const g = ok && !mos ? capasPapel(pat, que) : '';
@@ -623,8 +694,9 @@
     }
     $('pdf').onclick = async () => {
       const M = medidas(pat), doc = PDFS.pagina(M.w, M.h), X = p => M.cx + p.x * M.R, Y = p => M.cy - p.y * M.R;
+      if (que !== 'mosaico' && !M.cabe) { $('pdf-msg').textContent = 'La pieza no cabe en este papel.'; return; }
       if (que === 'mosaico') {
-        const Rd = radioMos(), T = mosaicoPapel(pat, M, Rd);
+        const Rd = M.R, T = mosaicoPapel(pat, M, Rd);
         T.bordes.forEach(([a, b]) => doc.linea(a.x, a.y, b.x, b.y, 0.75, 0.15, [1.5, 1.5]));
         T.tinta.forEach(([a, b]) => doc.linea(a.x, a.y, b.x, b.y, 0.35, 0.35));
         const yb = M.h - Math.max(0.6, Math.min(M.m, 2) / 2);
