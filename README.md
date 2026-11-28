@@ -1,0 +1,59 @@
+# Rosetas · Mosaicos islámicos con regla y compás
+
+© 2026 Carlos Moreno Otto. Todos los derechos reservados.
+
+App para aprender a dibujar con regla y compás mosaicos islámicos a partir de los «Tutorial Packs» mensuales de Samira Mian (Islamic Geometry with Samira Mian). Es hermana de [Estrellas](https://indalo-apps.github.io/estrellas/) y [Mosaicos](https://indalo-apps.github.io/mosaicos/) y sigue su esquema, con una novedad: se dibuja **una pieza** y la pieza **se repite** para formar el mosaico.
+
+- **Inicio** (`#inicio`): seguir donde se dejó y los patrones, con pasos, forma de la pieza, dificultad y lo hecho (trazado, coloreado, en papel).
+- **Cada patrón** (`#e/<id>/<etapa>`), en tres etapas: **1 Trazar** (primero el objetivo: el mosaico con la pieza a rayas; en cada paso, lo nuevo en azul y más grueso, cruces importantes y dónde pinchar el compás; al final, la pieza repetida), **2 Colorear** (el mosaico entero: cada pieza se pinta a la vez en todas sus repeticiones; paletas con nombre, deshacer, probar colores, líneas negras, blancas o doradas e imagen PNG) y **3 En papel** (A5, A4, A3 o a medida; medidas en cm y plantilla en PDF a tamaño real: líneas de lápiz de la pieza, pieza terminada o el mosaico repetido a la medida de la hoja, con el radio que se elija).
+
+| N.º | Patrón | Pack de Samira Mian | Pieza | Pasos |
+| --- | --- | --- | --- | --- |
+| 1 | Seis de la Alcazaba de Málaga | #SMPJan21 (enero de 2021) | hexágono | 12 |
+| 2 | Ocho de la sala de la Barca (Alhambra) | #SMPMay23 (mayo de 2023) | cuadrado | 22 |
+| 3 | Diez de Shah Jahan (Thatta) | #SMPSep23 (septiembre de 2023) | rectángulo, repetido reflejado | 25 |
+
+## Cómo está hecha
+
+- `src/js/geometria.js`: el motor (`GEO`): rectas, circunferencias y sus cruces; todo con la circunferencia de partida de radio 1.
+- `src/js/patrones.js`: los patrones (`PATRONES`). Cada paso tiene su texto, sus líneas de lápiz (`cons`), sus tramos de rotulador (`tinta`), los cruces marcados (`cuadros`) y dónde pinchar el compás (`compas`). Cada patrón lleva el borde de la pieza (`borde`) y cómo se repite (`rep`: dos desplazamientos `v1`, `v2` y, si la pieza va reflejada, sus `copias`).
+  - Málaga y Alhambra: escritos a mano con la geometría del pack. En la Alhambra todo sale del radio OC (`r`), con `a = r·sen 22,5°` y `b = r·cos 22,5°`; la prueba comprueba las coincidencias exactas de la construcción.
+  - Thatta: la construcción, a mano; los tramos de rotulador (`THATTA`), sacados de las figuras del pack con un detector (tramos azules entre cruces exactos), simetrizados con el giro de media vuelta y repartidos por los pasos 23 a 28 del pack.
+- `src/js/caras.js`: el mosaico (la pieza y sus copias, repetidas) y las piezas para colorear: grafo plano de las líneas de la pieza y de sus vecinas; de cada figura se guarda una sola copia (la que tiene el centro en la pieza de referencia), así una figura que pasa de una pieza a otra se pinta entera.
+- `src/js/pdf.js`: PDF vectorial de una página, sin librerías.
+- `src/js/app.js`: pantallas; `src/js/ajustes.js`: ajustes, novedades y actualización automática; `src/js/kit.js`: ayuda para instalar (pieza común).
+
+`index.html` se construye desde `src/` con `node herramientas/construir.js` y se sube siempre construido.
+
+Se publica con GitHub Pages: https://indalo-apps.github.io/rosetas/  
+Enlace para instalarla en el móvil: https://indalo-apps.github.io/rosetas/?instalar
+
+## Pruebas
+
+`npm test`: comprueba que `index.html` está al día, la geometría (`pruebas/geometria.js`: unas 900 comprobaciones: pasos, que todo cabe, que cada punto marcado y cada extremo de rotulador es un cruce, que cada tramo va por una línea de lápiz o une dos puntos marcados, que la tinta no se sale de la pieza, que al repetir la pieza ninguna línea queda suelta, que las copias tapan justo el plano, la simetría de cada pieza y que las piezas para colorear cubren el mosaico), el navegador (`pruebas/navegador.js`: axe en todas las pantallas en claro y oscuro, recorrer los pasos, el paso de repetir, pintar una pieza en todas sus copias y deshacer, las tres plantillas en PDF) y la usabilidad en el móvil (`pruebas/usabilidad.js`).
+
+## Cómo sacar una versión nueva
+
+```
+node herramientas/version.js 1.1 "✨ Novedad" "🔧 Otra"
+npm test
+```
+
+Cambia `app-version` en `src/plantilla.html`, `CACHE` en `sw.js` y añade la entrada en `NOVEDADES`; luego se sube a `main` y GitHub Actions publica solo si pasan las pruebas.
+
+## Autores
+
+Carlos Moreno Otto.
+
+## Fuentes
+
+- Samira Mian, «Tutorial Packs» de Islamic Geometry with Samira Mian (https://www.samiramian.uk): #SMPJan21 *A Sixfold Pattern from the Alcazaba, Malaga*; #SMPMay23 *Alhambra Eightfold · Room of the Ship*; #SMPSep23 *Shah Jahan Thatta Tenfold*.
+- Los dibujos y textos de la app están rehechos a partir de las construcciones de los packs; no se ha copiado ninguna imagen ni texto.
+
+## Licencia
+
+Todos los derechos reservados. Uso personal y educativo gratuito de la app publicada (ver [LICENSE](LICENSE)). Tipos de letra con licencia SIL OFL.
+
+## Aviso
+
+Esta app es una ayuda para practicar el dibujo geométrico y puede contener errores. En caso de error o duda, la fuente fiable son los «Tutorial Packs» de Samira Mian, que son material de pago. Antes de difundirla más allá del uso personal, conviene pedir permiso a la autora.

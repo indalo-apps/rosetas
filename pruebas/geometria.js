@@ -1,0 +1,92 @@
+// Pruebas del contenido, sin navegador: geometría de los patrones, repetición de la pieza, piezas para colorear y simetrías.
+// Uso: node pruebas/geometria.js
+global.GEO = require('../src/js/geometria.js');
+const PAT = require('../src/js/patrones.js'), CARAS = require('../src/js/caras.js'), G = GEO;
+let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); }, bien = () => ok++;
+const comprobar = (c, m) => c ? bien() : fallo(m);
+const segsDe = CARAS.segsDe;
+const enSeg = ([a, b], p, tol = 1e-6) => { const d = G.sub(b, a), L = G.len(d); if (Math.abs(G.crs(d, G.sub(p, a))) / L > tol) return false; const t = G.dot(G.sub(p, a), d) / (L * L); return t > -1e-6 && t < 1 + 1e-6; };
+const enRecta = ([a, b], p, tol = 1e-6) => { const d = G.sub(b, a); return Math.abs(G.crs(d, G.sub(p, a))) / G.len(d) < tol; };
+const enCirc = (c, p) => Math.abs(G.dist(c.c, p) - c.r) < 1e-6;
+const enArco = (k, p) => { if (Math.abs(G.dist(k.c, p) - k.r) > 1e-6) return false; let a = Math.atan2(p.y - k.c.y, p.x - k.c.x) / G.R; while (a < k.a1 - 1e-6) a += 360; return a <= k.a2 + 1e-6; };
+// Número de pasos de cada pack (sin la portada) y lo que se ha juntado en la app
+const PASOS = { malaga: 12, 'alhambra-barca': 22, thatta: 25 };
+comprobar(PAT.length >= 3, 'Faltan patrones');
+for (const pat of PAT) {
+  const n = pat.id;
+  comprobar(PASOS[n] === pat.pasos.length, `${n}: se esperaban ${PASOS[n]} pasos y hay ${pat.pasos.length}`);
+  comprobar(pat.pasos[pat.pasos.length - 1].fin, `${n}: el último paso es «terminado»`);
+  comprobar(pat.pasos.some(p => p.rep), `${n}: falta el paso de repetir la pieza`);
+  comprobar(pat.borde && pat.rep && pat.radio > 0 && pat.pack && pat.pieza, `${n}: faltan datos (borde, rep, radio, pack o pieza)`);
+  let lineas = [], circs = [], arcos = [];
+  pat.pasos.forEach((p, k) => {
+    comprobar(p.txt && p.txt.length > 10, `${n} paso ${k + 1}: falta el texto`);
+    const todo = [...(p.cons || []), ...(p.tinta || [])];
+    comprobar(p.fin || p.rep || todo.length > 0 || (p.solo && (p.cuadros || []).length), `${n} paso ${k + 1}: no dibuja nada`);
+    // Todo cabe en el dibujo (viewBox de ±vista)
+    const h = pat.vista - 0.01;
+    for (const e of todo) {
+      const pts = e.t === 'c' ? [G.add(e.c, G.P(e.r, e.r)), G.sub(e.c, G.P(e.r, e.r))] : e.t === 'l' ? [e.a, e.b] : e.t === 'k' ? [0, 0.5, 1].map(t => G.add(e.c, G.pol(e.r, e.a1 + (e.a2 - e.a1) * t))) : e.t === 'x' ? [e.p] : e.v;
+      for (const q of pts) if (!(Math.abs(q.x) <= h && Math.abs(q.y) <= h) || !isFinite(q.x)) { fallo(`${n} paso ${k + 1}: se sale del dibujo (${q.x.toFixed(3)}, ${q.y.toFixed(3)})`); break; }
+    }
+    // Cruces marcados y puntos del compás: son cruces de lo ya trazado (o de lo de este paso)
+    (p.cons || []).forEach(e => { if (e.t === 'c') circs.push(e); else if (e.t === 'k') arcos.push(e); else if (e.t !== 'x') lineas.push(...segsDe(e)); });
+    const marcas = [...(p.cuadros || []), ...(p.compas || [])];
+    for (const q of marcas) {
+      const nl = lineas.filter(s => enSeg(s, q)).length + circs.filter(c => enCirc(c, q)).length + arcos.filter(c => enArco(c, q)).length + (G.len(q) < 1e-9 ? 2 : 0);
+      comprobar(nl >= 2, `${n} paso ${k + 1}: el punto marcado (${q.x.toFixed(3)}, ${q.y.toFixed(3)}) no es un cruce`);
+    }
+    // Rotulador: cada extremo es un cruce de líneas de construcción y cada tramo va por una línea ya trazada
+    const propias = p.libre ? (p.tinta || []).flatMap(segsDe) : [];
+    for (const e of p.tinta || []) for (const s of segsDe(e)) {
+      for (const q of s) {
+        const nl = lineas.filter(l => enSeg(l, q)).length + circs.filter(c => enCirc(c, q)).length + propias.filter(l => l !== s && enSeg(l, q) && !(G.dist(l[0], s[0]) < 1e-9 && G.dist(l[1], s[1]) < 1e-9)).length;
+        // En los pasos «libres» el tramo es una línea nueva que une puntos marcados: su extremo tiene que caer en otra línea
+        comprobar(nl >= (p.libre ? 1 : 2), `${n} paso ${k + 1}: el tramo empieza o acaba fuera de un cruce (${q.x.toFixed(4)}, ${q.y.toFixed(4)})`);
+      }
+      if (p.libre) { const marcados = [...(p.cuadros || []), ...pat.pasos.slice(0, k).flatMap(x => x.cuadros || [])]; comprobar(lineas.some(l => enRecta(l, s[0]) && enRecta(l, s[1])) || marcados.filter(q => enRecta(s, q)).length >= 2, `${n} paso ${k + 1}: un tramo libre no pasa por dos puntos marcados ni va por una línea de lápiz`); }
+      if (!p.libre) comprobar(lineas.some(l => enRecta(l, s[0]) && enRecta(l, s[1])), `${n} paso ${k + 1}: un tramo de rotulador no va por ninguna línea de lápiz`);
+    }
+    (p.tinta || []).forEach(e => lineas.push(...segsDe(e)));
+  });
+  // La tinta queda dentro de la pieza
+  const tinta = CARAS.tintaDe(pat), B = segsDe(pat.borde);
+  const dentroPieza = q => { let s = 0; for (const [a, b] of B) s = s || 0, s += Math.sign(G.crs(G.sub(b, a), G.sub(q, a)) + 1e-9); return Math.abs(s) === B.length; };
+  for (const [a, b] of tinta) for (const q of [a, b, G.mul(G.add(a, b), 0.5)]) comprobar(dentroPieza(q), `${n}: un tramo se sale de la pieza (${q.x.toFixed(4)}, ${q.y.toFixed(4)})`);
+  // Al repetir la pieza, ninguna línea se queda cortada: en el mosaico, cada extremo de tramo enlaza con otro tramo
+  // (se miran los extremos de las piezas cercanas al centro, con todas las piezas de alrededor)
+  const todoM = CARAS.desplazamientos(pat, 5).flatMap(d => CARAS.motivo(pat).map(([a, b]) => [G.add(a, d), G.add(b, d)]));
+  let sueltos = 0, total = 0;
+  for (const [a, b] of todoM) for (const q of [a, b]) {
+    if (G.len(q) > 1.6) continue; total++;
+    const n2 = todoM.filter(s => enSeg(s, q, 1e-7)).length;
+    if (n2 < 2) sueltos++;
+  }
+  comprobar(total > 0 && sueltos === 0, `${n}: al repetir la pieza, ${sueltos} de ${total} extremos se quedan sueltos`);
+  // Las copias de la pieza tapan justo el plano al repetirlas (área de las copias = |v1 × v2|)
+  const areaBorde = CARAS.bordes(pat).length * Math.abs(B.reduce((s, [a, b]) => s + G.crs(a, b) / 2, 0));
+  comprobar(Math.abs(areaBorde - CARAS.area(pat)) < 1e-9, `${n}: la pieza no tapa justo el plano al repetirla (${areaBorde} frente a ${CARAS.area(pat)})`);
+  // Simetría de la pieza terminada: girada, cae sobre sí misma
+  let fuera = 0;
+  for (const [a, b] of tinta) for (const t of [0.13, 0.5, 0.87]) { const q = G.rotP(G.add(a, G.mul(G.sub(b, a), t)), pat.giro); if (!tinta.some(s => enSeg(s, q, 1e-5))) fuera++; }
+  comprobar(fuera === 0, `${n}: la pieza no se repite al girarla ${pat.giro}° (${fuera} puntos fuera)`);
+  // Piezas para colorear: cubren justo una pieza de la repetición, y son bastantes
+  const { caras, ngrupos } = CARAS.calcular(pat), A = caras.reduce((s, c) => s + c.A, 0);
+  comprobar(Math.abs(A - CARAS.area(pat)) < 1e-6, `${n}: las piezas para colorear no cubren el mosaico (${A.toFixed(6)} frente a ${CARAS.area(pat).toFixed(6)})`);
+  comprobar(caras.length >= 5 && ngrupos >= 3, `${n}: pocas piezas para colorear (${caras.length}, ${ngrupos} tipos)`);
+  comprobar(caras.every(c => c.v.length >= 3 && c.A > 1e-4), `${n}: hay alguna pieza para colorear degenerada`);
+}
+// Medidas conocidas
+const P = id => PAT.find(p => p.id === id);
+{ // Alhambra: radio OC y las coincidencias exactas de la construcción
+  const p = P('alhambra-barca'), r = p.pasos[10].cons.find(e => e.t === 'c').r, a = r * Math.sin(22.5 * G.R), b = r * Math.cos(22.5 * G.R);
+  comprobar(Math.abs(r - 0.341279) < 1e-6, `Alhambra: el radio OC debe ser 0,3413 del radio de partida (sale ${r})`);
+  comprobar(Math.abs(2 * b - a - 0.5) < 1e-12, 'Alhambra: la paralela desde la pestaña debe pasar por el lado del cuadrado del centro');
+  comprobar(Math.abs(a - (Math.SQRT2 - 1) * b) < 1e-12, 'Alhambra: la tapa de la pestaña cae en el lado del octógono');
+}
+{ // Málaga: las paralelas a los lados del hexágono se apartan de él lo mismo que las parejas del centro
+  const p = P('malaga'), xs = p.pasos[6].cons.map(l => Math.abs(G.crs(G.sub(l.b, l.a), l.a)) / G.dist(l.a, l.b));
+  comprobar(xs.every(x => Math.abs(x - (Math.sqrt(3) / 2 - Math.sqrt(3) / 12)) < 1e-9), 'Málaga: las paralelas del paso 7 están mal colocadas');
+}
+console.log(`${ok} comprobaciones bien, ${mal} mal`);
+process.exit(mal ? 1 : 0);
