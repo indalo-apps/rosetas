@@ -79,7 +79,7 @@
     if (volver) { $('volver-t').textContent = volver.t; $('volver-sr').textContent = ''; $('volver').setAttribute('aria-label', 'Volver a ' + volver.t); $('volver').onclick = () => { location.hash = volver.h; }; }
   }
   function ruta() {
-    const h = location.hash.replace(/^#/, ''), m = h.match(/^e\/([\w-]+)(?:\/(trazar|colorear|papel))?$/);
+    const h = location.hash.replace(/^#/, ''), m = h.match(/^e\/([\w-]+)(?:\/(trazar|teselar|colorear|papel))?$/);
     if (m && porId(m[1])) verEstrella(porId(m[1]), m[2] || 'trazar'); else verInicio();
     const h1 = main.querySelector('h1'); if (h1) { h1.tabIndex = -1; if (ruta.antes) h1.focus({ preventScroll: true }); }
     ruta.antes = true;
@@ -96,7 +96,7 @@
   function verInicio() {
     cabecera(null); document.title = 'Rosetas';
     const u = EST.ultimo && porId(EST.ultimo.id);
-    const ETAPA = { trazar: 'Trazar', colorear: 'Colorear', papel: 'En papel' };
+    const ETAPA = { trazar: 'Trazar', teselar: 'Teselar', colorear: 'Colorear', papel: 'En papel' };
     main.innerHTML = `
       <section class="banda"><div><h1>Rosetas</h1><p>Ocho mosaicos islámicos, de Málaga y la Alhambra a Samarcanda y El Cairo, paso a paso y con regla y compás, a partir de los «Tutorial Packs» de Samira Mian. Se dibuja una pieza y se repite.</p></div>${mini(PATRONES[1] || PATRONES[0]).replace('class="dib"', 'class="dib" style="--d-tinta:var(--accent-t);color:var(--accent-t)"')}</section>
       ${u ? `<a class="seguir" href="#e/${u.id}/${EST.ultimo.etapa}">${mini(u)}<span><small>Seguir donde lo dejaste</small><b>${esc(u.nombre)}</b> · ${ETAPA[EST.ultimo.etapa] || 'Trazar'}${EST.ultimo.etapa === 'trazar' && PP(u.id).paso ? `, paso ${PP(u.id).paso} de ${u.pasos.length}` : ''}</span></a>` : ''}
@@ -105,7 +105,7 @@
         <span class="datos"><span>${p.pasos.length} pasos</span><span>Pieza: ${esc(p.pieza)}</span><span><span aria-hidden="true">${PUN[p.dificultad]}</span> ${DIF[p.dificultad]}</span></span>${hechos(p.id)}</span></a></li>`).join('')}</ul>
       <section class="consejos"><h2>Antes de empezar</h2>
         <ul><li><b>Qué necesitas:</b> compás, regla, lápiz, goma y un rotulador o lápiz de color para el dibujo final.</li>
-        <li><b>Cada patrón tiene tres etapas:</b> trazar la pieza paso a paso, colorear el mosaico en la pantalla y pasarlo al papel con las medidas de tu hoja.</li>
+        <li><b>Cada patrón tiene cuatro etapas:</b> trazar la pieza paso a paso, teselar (ver cómo se repite), colorear el mosaico en la pantalla y pasarlo al papel con las medidas de tu hoja.</li>
         <li><b>Una pieza que se repite:</b> se dibuja una sola pieza (un hexágono, un cuadrado…) y se calca en papel vegetal para repetirla. Las líneas pasan de una pieza a la siguiente.</li>
         <li><b>Líneas de lápiz y de rotulador:</b> primero se hacen las líneas de construcción, finas y a lápiz; luego se repasan con rotulador los tramos que forman el dibujo.</li>
         <li><b>Todo se hace uniendo cruces:</b> ninguna línea va «a ojo»; siempre va de un cruce a otro. Los cuadraditos marcan los cruces importantes y el círculo con punto, dónde pinchar el compás.</li>
@@ -117,7 +117,7 @@
   function verEstrella(pat, etapa) {
     cabecera({ t: 'Inicio', h: '#inicio' }); document.title = pat.nombre + ' · Rosetas';
     EST.ultimo = { id: pat.id, etapa }; guardar();
-    const ET = [['trazar', 'Trazar'], ['colorear', 'Colorear'], ['papel', 'En papel']];
+    const ET = [['trazar', 'Trazar'], ['teselar', 'Teselar'], ['colorear', 'Colorear'], ['papel', 'En papel']];
     main.innerHTML = `
       <div class="ficha">${mini(pat)}<div><h1>${esc(pat.nombre)}</h1><p>${esc(pat.lugar)}, ${esc(pat.ciudad)} · Samira Mian, ${esc(pat.fecha)}</p></div></div>
       ${etapa === 'trazar' ? `<p class="intro">${esc(pat.intro)}</p>` : ''}
@@ -125,7 +125,7 @@
       <div id="etapa" role="tabpanel"></div>`;
     main.querySelectorAll('[data-et]').forEach(b => b.onclick = () => { if (b.dataset.et !== etapa) { history.replaceState(null, '', '#e/' + pat.id + '/' + b.dataset.et); verEstrella(pat, b.dataset.et); main.querySelector('[aria-selected="true"]').focus(); } });
     pantalla = etapa;
-    if (etapa === 'trazar') trazar(pat); else if (etapa === 'colorear') colorear(pat); else papel(pat);
+    if (etapa === 'trazar') trazar(pat); else if (etapa === 'teselar') teselar(pat); else if (etapa === 'colorear') colorear(pat); else papel(pat);
   }
 
   // Dibujo fijo arriba en el móvil (como mucho un tercio de la pantalla)
@@ -197,7 +197,7 @@
       $('paso-txt').textContent = objetivo ? `Así queda el mosaico: ${nombrePieza(pat)} marcado a rayas es la pieza que vas a dibujar; luego se repite. Ten a mano compás, regla, lápiz, un rotulador y papel vegetal, y pulsa «Empezar».` : p.txt;
       $('puntos').querySelectorAll('i').forEach((x, k) => x.className = k === pos ? 'a' : k < pos ? 'y' : '');
       $('ant').disabled = pos === 0;
-      $('sig').textContent = objetivo ? 'Empezar ›' : fin ? 'Siguiente: colorear ›' : 'Siguiente ›';
+      $('sig').textContent = objetivo ? 'Empezar ›' : fin ? 'Siguiente: teselar ›' : 'Siguiente ›';
       $('fila-lapiz').hidden = !fin; $('fila-hecho').hidden = !fin;
       // Medidas en cm de este paso, si se ha elegido papel
       const m = medidasPaso(pat, pos - 1);
@@ -207,7 +207,7 @@
     }
     const ir = (d, foco) => {
       if (dv >= 0) { dv += d; if (dv < 0 || dv >= DV.length) { dv = -1; pintar(false); } else pintar(d > 0); verTexto(foco); return; }
-      if (d > 0 && pos === N) { location.hash = '#e/' + pat.id + '/colorear'; return; }
+      if (d > 0 && pos === N) { location.hash = '#e/' + pat.id + '/teselar'; return; }
       const n = Math.max(0, Math.min(N, pos + d)); if (n === pos) return; pos = n; pintar(d > 0);
       verTexto(foco);
     };
@@ -228,12 +228,89 @@
   let teclas = null; addEventListener('keydown', e => teclas && teclas(e));
 
   // ---------- 2 · Colorear ----------
+  // Paletas: las de Estrellas, las de Mosaicos (con nombre para cada color) y las tres cartas de acuarela de Mosaicos
   const PALETAS = [
-    { n: 'Azulejo', c: [['Blanco hueso', '#f4eddc'], ['Azul cobalto', '#1f4e9c'], ['Turquesa', '#2a9d8f'], ['Ocre', '#d9a441'], ['Verde', '#3f7d3a'], ['Negro', '#222120']] },
-    { n: 'Tierra', c: [['Marfil', '#f2e8d0'], ['Arena', '#d8b98a'], ['Terracota', '#b85a35'], ['Oliva', '#7a7a3a'], ['Marrón', '#5b3a24'], ['Granate', '#7d2330']] },
-    { n: 'Noche', c: [['Crema', '#efe3c2'], ['Oro', '#c9a13b'], ['Azul noche', '#1b2a4a'], ['Pizarra', '#4a5866'], ['Azul cielo', '#7fa7d6'], ['Granate', '#8a2a3a']] },
-    { n: 'Claros y oscuros', c: [['Blanco', '#ffffff'], ['Gris muy claro', '#dcdcdc'], ['Gris claro', '#b0b0b0'], ['Gris medio', '#7d7d7d'], ['Gris oscuro', '#4a4a4a'], ['Negro', '#1a1a1a']] }];
+    { g: 'Estrellas', n: 'Azulejo', c: [['Blanco hueso', '#f4eddc'], ['Azul cobalto', '#1f4e9c'], ['Turquesa', '#2a9d8f'], ['Ocre', '#d9a441'], ['Verde', '#3f7d3a'], ['Negro', '#222120']] },
+    { g: 'Estrellas', n: 'Tierra', c: [['Marfil', '#f2e8d0'], ['Arena', '#d8b98a'], ['Terracota', '#b85a35'], ['Oliva', '#7a7a3a'], ['Marrón', '#5b3a24'], ['Granate', '#7d2330']] },
+    { g: 'Estrellas', n: 'Noche', c: [['Crema', '#efe3c2'], ['Oro', '#c9a13b'], ['Azul noche', '#1b2a4a'], ['Pizarra', '#4a5866'], ['Azul cielo', '#7fa7d6'], ['Granate', '#8a2a3a']] },
+    { g: 'Estrellas', n: 'Claros y oscuros', c: [['Blanco', '#ffffff'], ['Gris muy claro', '#dcdcdc'], ['Gris claro', '#b0b0b0'], ['Gris medio', '#7d7d7d'], ['Gris oscuro', '#4a4a4a'], ['Negro', '#1a1a1a']] },
+    { g: 'Mosaicos', n: 'Alcázar', c: [['Blanco roto', '#f6f3ec'], ['Negro', '#171615'], ['Verde azulado', '#2a5c62'], ['Melado', '#b8772f'], ['Verde', '#2d6a51'], ['Azul', '#2c55a8']] },
+    { g: 'Mosaicos', n: 'Alhambra', c: [['Blanco roto', '#f6f3ec'], ['Azul cobalto', '#2f4fa3'], ['Melado', '#c98b2b'], ['Negro', '#161616'], ['Verde', '#3d7a62']] },
+    { g: 'Mosaicos', n: 'Cobalto', c: [['Blanco roto', '#f2efe8'], ['Azul noche', '#1d2a55'], ['Cobalto', '#2f4fa3'], ['Melado', '#c98b2b']] },
+    { g: 'Mosaicos', n: 'Azul y blanco', c: [['Blanco', '#ffffff'], ['Azul oscuro', '#1e3a78'], ['Azul medio', '#3d63a8'], ['Azul claro', '#9ab6dc']] },
+    { g: 'Mosaicos', n: 'Terracota', c: [['Crema', '#fbf4ec'], ['Terracota oscura', '#7a3b26'], ['Terracota', '#b8694d'], ['Rosa teja', '#d98e6e'], ['Salmón', '#e8b49a']] },
+    { g: 'Mosaicos', n: 'Verde y oro', c: [['Crema', '#f8f3e6'], ['Verde botella', '#0f3b36'], ['Verde agua', '#2f7a6d'], ['Oro', '#d4a83c']] },
+    { g: 'Mosaicos', n: 'Verde y melado', c: [['Crema', '#fbf4ec'], ['Verde azulado', '#1f5f5b'], ['Negro', '#161616'], ['Melado', '#c98b2b']] },
+    { g: 'Mosaicos', n: 'Yesería', c: [['Blanco', '#ffffff'], ['Yeso', '#efe4cc'], ['Arena clara', '#e0cfa8'], ['Arena', '#d6c398'], ['Ocre claro', '#cdb88a']] },
+    { g: 'Mosaicos', n: 'Grises', c: [['Blanco', '#ffffff'], ['Gris claro', '#e8e8e8'], ['Gris medio', '#9a9a9a'], ['Gris oscuro', '#555555']] },
+    ...Object.values(CARTAS).map(k => ({ g: 'Cartas de acuarela', n: k.nombre, carta: true, c: k.colores.map(x => [(x[0] ? x[0] + ' · ' : '') + x[1], x[3].toLowerCase()]) }))];
+  const GRUPOS = [...new Set(PALETAS.map(p => p.g))];
   const LINEAS = { tinta: ['Negras', '#1f1d1a'], blanca: ['Blancas', '#ffffff'], oro: ['Doradas', '#b8902f'] };
+  // ---------- 2 · Teselar: la pieza repetida, columnas × filas ----------
+  // Cada pieza del mosaico es una copia (la pieza o su reflejo) desplazada. Se eligen las que tienen el centro dentro de
+  // un rectángulo de columnas × filas, con el paso horizontal y vertical de la red de la pieza.
+  function piezasMosaico(pat, cols, filas) {
+    const M = CARAS.copias(pat), B = CARAS.bordes(pat), D = CARAS.desplazamientos(pat, 3 * Math.max(cols, filas) * GEO.len(pat.rep.v1) + 6);
+    const cen = b => { const v = b.v; return GEO.P(v.reduce((s, p) => s + p.x, 0) / v.length, v.reduce((s, p) => s + p.y, 0) / v.length); };
+    const todas = []; for (const d of D) M.forEach((m, k) => { const c = GEO.add(cen(B[k]), d); todas.push({ d, k, c }); });
+    const c0 = cen(B[0]), rel = todas.map(t => ({ ...t, x: t.c.x - c0.x, y: t.c.y - c0.y }));
+    const pos = v => v > 1e-6;
+    const sx = Math.min(...rel.filter(t => Math.abs(t.y) < 1e-6 && pos(t.x)).map(t => t.x));
+    const sy = Math.min(...rel.filter(t => pos(t.y)).map(t => t.y));
+    const e = 1e-6, lista = rel.filter(t => t.x > -sx / 2 - e && t.x < (cols - 0.5) * sx - e && t.y > -e && t.y < filas * sy - e);
+    return { lista, sx, sy };
+  }
+  function teselar(pat) {
+    const st = PP(pat.id), refl = !!pat.rep.copias;
+    // Si las filas van al tresbolillo (medio paso), se empieza con las filas que hacen el dibujo más o menos cuadrado
+    const red = piezasMosaico(pat, 1, 1);
+    let cols = st.tsC || 3, filas = st.tsF || Math.max(3, Math.min(10, Math.round(3 * red.sx / red.sy))), marcar = st.tsM !== false;
+    $('etapa').innerHTML = `
+      <div class="cz">
+        <div class="lienzo fijo" id="lz"><svg class="dib" id="dib" role="img"></svg></div>
+        <div class="panel">
+          <section class="tarj"><h2 style="margin-top:0">Teselar</h2>
+            <p>${refl ? `Esta pieza se repite <b>reflejada</b>: la de al lado es su imagen en un espejo (das la vuelta al papel vegetal). La pieza y su reflejo, juntas, se repiten desplazándolas, sin girarlas.` : `La pieza se repite <b>desplazándola</b>, sin girarla ni darle la vuelta (por traslación).`} Así cubre la pared sin dejar huecos: eso es teselar. Las líneas pasan de una pieza a la siguiente.</p>
+            <div class="ex-rep">
+              <div><span id="ts-cl">Columnas</span><div class="paso"><button data-ts="c" data-d="-1" aria-label="Una columna menos">−</button><output id="ts-c" aria-labelledby="ts-cl" aria-live="polite"></output><button data-ts="c" data-d="1" aria-label="Una columna más">+</button></div></div>
+              <div><span id="ts-rl">Filas</span><div class="paso"><button data-ts="r" data-d="-1" aria-label="Una fila menos">−</button><output id="ts-r" aria-labelledby="ts-rl" aria-live="polite"></output><button data-ts="r" data-d="1" aria-label="Una fila más">+</button></div></div>
+            </div>
+            <label class="fila mt"><input type="checkbox" id="ts-marcar"> Marcar las piezas</label>
+            <ul class="ts-ley" id="ts-ley">
+              <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="var(--d-marca)" fill-opacity=".15" stroke="var(--d-marca)" stroke-width="2.5"/></svg>La pieza que has dibujado</li>
+              ${refl ? '<li><svg viewBox="0 0 34 16" aria-hidden="true"><defs><pattern id="ts-ley-r" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="var(--d-marca)" fill-opacity=".45"/></pattern></defs><rect x="3" y="2" width="28" height="12" fill="url(#ts-ley-r)" stroke="var(--d-marca)" stroke-width="2.5" stroke-dasharray="2 3"/></svg>Su reflejo (rayado y a puntos)</li>' : ''}
+              <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Las demás piezas (a rayas)</li>
+            </ul>
+            <p class="muted" id="ts-cuenta" aria-live="polite" style="margin:8px 0 0"></p>
+            <div class="ops mt"><button id="ts-ant">‹ Trazar</button><button class="prim" id="ts-sig">Siguiente: colorear ›</button></div>
+          </section>
+        </div>
+      </div>`;
+    const dib = $('dib'); fijar($('lz'));
+    function pintar() {
+      const { lista } = piezasMosaico(pat, cols, filas), B = CARAS.bordes(pat), M = CARAS.copias(pat), base = CARAS.tintaDe(pat);
+      let o = '', bordes = '', pts = [];
+      lista.forEach((t, i) => {
+        const mueve = q => GEO.add(CARAS.aplica(M[t.k], q), t.d);
+        o += base.map(([a, b]) => el(GEO.seg(mueve(a), mueve(b)), 't0')).join('');
+        const bv = B[t.k].v.map(q => GEO.add(q, t.d)); pts.push(...bv);
+        const esta = Math.abs(t.x) < 1e-6 && Math.abs(t.y) < 1e-6, espejo = refl && t.k === 1 && Math.abs(t.y) < 1e-6 && t.x > 0 && t.x < 1.01 * Math.min(...lista.filter(u => u.x > 1e-6 && Math.abs(u.y) < 1e-6).map(u => u.x));
+        if (marcar) bordes += el(GEO.poli(bv, true), esta ? 'ts-pieza' : espejo ? 'ts-espejo' : 'borde');
+      });
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), m = 0.08 * Math.max(x1 - x0, y1 - y0);
+      dib.setAttribute('viewBox', `${f(x0 - m)} ${f(-y1 - m)} ${f(x1 - x0 + 2 * m)} ${f(y1 - y0 + 2 * m)}`);
+      dib.innerHTML = '<defs><pattern id="ts-rayado" patternUnits="userSpaceOnUse" width="' + f(red.sx / 14) + '" height="' + f(red.sx / 14) + '" patternTransform="rotate(45)"><rect width="' + f(red.sx / 28) + '" height="' + f(red.sx / 14) + '" fill="var(--d-marca)" fill-opacity=".22"/></pattern></defs>' + o + bordes;
+      dib.setAttribute('aria-label', `${pat.nombre}: ${lista.length} piezas repetidas, ${cols} columnas por ${filas} filas${refl ? ', alternando la pieza y su reflejo' : ''}.`);
+      $('ts-c').textContent = cols; $('ts-r').textContent = filas;
+      $('ts-cuenta').textContent = `${lista.length} piezas${refl ? ` (${lista.filter(t => t.k === 0).length} sin reflejar y ${lista.filter(t => t.k !== 0).length} reflejadas)` : ''}.`;
+      $('ts-ley').hidden = !marcar;
+    }
+    $('ts-marcar').checked = marcar; $('ts-marcar').onchange = e => { marcar = st.tsM = e.target.checked; guardar(); pintar(); };
+    $('etapa').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; const v = Math.max(1, Math.min(10, (b.dataset.ts === 'c' ? cols : filas) + +b.dataset.d)); if (b.dataset.ts === 'c') cols = st.tsC = v; else filas = st.tsF = v; guardar(); pintar(); };
+    $('ts-ant').onclick = () => { location.hash = '#e/' + pat.id + '/trazar'; };
+    $('ts-sig').onclick = () => { location.hash = '#e/' + pat.id + '/colorear'; };
+    pintar();
+  }
   // El mosaico para colorear: cada pieza se dibuja en todas sus copias (todas llevan el mismo número y se pintan a la vez)
   function svgColor(pat, cols, lin, sel, h) {
     h = h || pat.vistaRep;
@@ -247,7 +324,7 @@
   }
   function colorear(pat) {
     const st = PP(pat.id), { caras } = CARAS.calcular(pat);
-    st.colores = st.colores || {}; let pal = st.paleta || 0, col = st.color || PALETAS[pal].c[1][1], sel = -1, deshacer = [];
+    st.colores = st.colores || {}; let pal = PALETAS[st.paleta] ? st.paleta : 0, col = st.color || PALETAS[pal].c[1][1], sel = -1, deshacer = [];
     const igual = () => st.igual !== false;
     $('etapa').innerHTML = `
       <div class="cz">
@@ -257,7 +334,7 @@
           <section class="tarj"><h2 style="margin-top:0">Elige un color y toca las piezas</h2>
             <p class="muted" style="margin:0 0 6px">Cada pieza se pinta a la vez en todas las repeticiones del mosaico.</p>
             <p class="muted" id="col-estado" aria-live="polite" style="margin:0 0 8px"></p>
-            <div class="ops" role="group" aria-label="Paleta" id="paletas">${PALETAS.map((p, i) => `<button data-p="${i}">${p.n}</button>`).join('')}</div>
+            <div id="paletas">${GRUPOS.map(g => `<p class="grupo-pal" id="gp-${g.length}">${g === 'Estrellas' ? 'Paletas de Estrellas' : g === 'Mosaicos' ? 'Paletas de Mosaicos' : 'Cartas de acuarela (colores aproximados)'}</p><div class="ops" role="group" aria-labelledby="gp-${g.length}">${PALETAS.map((p, i) => p.g === g ? `<button data-p="${i}">${p.n}</button>` : '').join('')}</div>`).join('')}</div>
             <div class="muestras mt" role="group" aria-label="Colores" id="muestras"></div>
             <label class="fila mt"><input type="checkbox" id="igual"> Pintar a la vez todas las piezas iguales</label>
           </section>
@@ -271,9 +348,11 @@
       </div>`;
     const dib = $('dib'); fijar($('lz'));
     $('igual').checked = igual(); $('igual').onchange = e => { st.igual = e.target.checked; guardar(); };
-    const nombreDe = hex => { for (const p of PALETAS) for (const [n, h] of p.c) if (h === hex) return n; return 'color'; };
+    const nombreDe = hex => { for (const p of [PALETAS[pal], ...PALETAS]) for (const [n, h] of p.c) if (h === hex) return n; return 'color'; };
     function muestras() {
       $('paletas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === pal));
+      $('muestras').classList.toggle('carta', !!PALETAS[pal].carta);
+      $('muestras').setAttribute('aria-label', 'Colores de ' + PALETAS[pal].n);
       $('muestras').innerHTML = PALETAS[pal].c.map(([n, h]) => `<button data-c="${h}" aria-pressed="${h === col}"><i style="background:${h}"></i>${n}</button>`).join('');
       $('lineas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === (st.lineas || 'tinta')));
     }
@@ -296,7 +375,9 @@
     $('borrar').onclick = () => { deshacer.push(JSON.stringify(st.colores)); st.colores = {}; guardar(); pintar(); };
     $('probar').onclick = () => {
       deshacer.push(JSON.stringify(st.colores));
-      const c = PALETAS[pal].c.map(x => x[1]).sort(() => Math.random() - .5), n = CARAS.calcular(pat).ngrupos, porG = [];
+      // Con una carta de acuarela se toman unos pocos colores al azar, para que el resultado no sea un arcoíris
+      let c = PALETAS[pal].c.map(x => x[1]).sort(() => Math.random() - .5); if (PALETAS[pal].carta) c = c.slice(0, 6);
+      const n = CARAS.calcular(pat).ngrupos, porG = [];
       for (let g = 0; g < n; g++) porG[g] = c[g % c.length];
       st.colores = {}; caras.forEach((x, k) => st.colores[k] = porG[x.g]); guardar(); pintar();
     };

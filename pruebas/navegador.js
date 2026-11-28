@@ -21,20 +21,35 @@ async function axe(p, donde) {
     await p.goto(URL0 + '#inicio'); await p.waitForTimeout(300);
     await axe(p, `inicio (${nombre}, ${tema})`);
     await p.click('#btn-ajustes'); await p.waitForTimeout(250); await axe(p, `ajustes (${nombre}, ${tema})`); await p.keyboard.press('Escape');
-    for (const id of IDS) for (const et of ['trazar', 'colorear', 'papel']) {
+    for (const id of IDS) for (const et of ['trazar', 'teselar', 'colorear', 'papel']) {
       await p.goto(URL0 + `#e/${id}/${et}`); await p.waitForTimeout(150);
       if (tema === 'light' || id === 'alhambra-barca') await axe(p, `${id}/${et} (${nombre}, ${tema})`);
       if (et === 'trazar' && tema === 'light') {
         const n = await p.evaluate(i => PATRONES.find(x => x.id === i).pasos.length, id);
         for (let k = 0; k < n; k++) await p.click('#sig');
         const t = await p.textContent('#paso-t'), s = await p.textContent('#sig');
-        if (!/Terminado/.test(t) || !/colorear/.test(s)) fallo(`${id}: al final de Trazar no sale «Terminado» y «Siguiente: colorear»`); else ok++;
+        if (!/Terminado/.test(t) || !/teselar/.test(s)) fallo(`${id}: al final de Trazar no sale «Terminado» y «Siguiente: teselar»`); else ok++;
         // El paso de repetir enseña la pieza repetida con su borde
         await p.click('#ant'); const vb = await p.getAttribute('#dib', 'viewBox'), nb = await p.$$eval('#dib .borde', x => x.length);
         if (!(nb >= 4) || !/^-2/.test(vb)) fallo(`${id}: el paso de repetir no enseña el mosaico (${nb} bordes, viewBox ${vb})`); else ok++;
         await axe(p, `${id}/repetir (${nombre})`);
       }
+      if (et === 'teselar' && tema === 'light') {
+        // Teselar: la pieza marcada, más piezas al subir columnas, y el texto de la cuenta
+        const n0 = await p.$$eval('#dib .borde, #dib .ts-pieza, #dib .ts-espejo', x => x.length), np = await p.$$eval('#dib .ts-pieza', x => x.length);
+        await p.click('[data-ts="c"][data-d="1"]'); await p.click('[data-ts="r"][data-d="1"]');
+        const n1 = await p.$$eval('#dib .borde, #dib .ts-pieza, #dib .ts-espejo', x => x.length), cu = await p.textContent('#ts-cuenta');
+        if (!(np === 1 && n0 >= 4 && n1 > n0 && new RegExp('^' + n1 + ' piezas').test(cu))) fallo(`${id}: Teselar no repite bien la pieza (${np} marcada, ${n0} → ${n1} piezas, «${cu}»)`); else ok++;
+        const refl = await p.evaluate(i => !!PATRONES.find(x => x.id === i).rep.copias, id), ne = await p.$$eval('#dib .ts-espejo', x => x.length);
+        if (refl !== (ne >= 1)) fallo(`${id}: Teselar ${refl ? 'no marca el reflejo' : 'marca un reflejo que no hay'}`); else ok++;
+        await p.click('[data-ts="c"][data-d="-1"]'); await p.click('[data-ts="r"][data-d="-1"]');
+      }
       if (et === 'colorear' && tema === 'light') {
+        // Las paletas de Estrellas, de Mosaicos y las cartas de acuarela
+        const np = await p.$$eval('#paletas button', x => x.length);
+        await p.click(`#paletas button[data-p="${np - 1}"]`); const nm = await p.$$eval('#muestras button', x => x.length);
+        if (!(np >= 16 && nm > 30)) fallo(`${id}: faltan paletas (${np}) o la carta de acuarela (${nm} colores)`); else ok++;
+        await p.click('#paletas button[data-p="0"]');
         const antes = await p.getAttribute('#dib path.cara', 'fill');
         await p.evaluate(() => document.querySelector('#dib path.cara').dispatchEvent(new MouseEvent('click', { bubbles: true })));
         const despues = await p.getAttribute('#dib path.cara', 'fill');
