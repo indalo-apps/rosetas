@@ -12,6 +12,8 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
 | 1 | Seis de la Alcazaba de Málaga | #SMPJan21 (enero de 2021) | hexágono | 12 |
 | 2 | Ocho de la sala de la Barca (Alhambra) | #SMPMay23 (mayo de 2023) | cuadrado | 22 |
 | 3 | Diez de Shah Jahan (Thatta) | #SMPSep23 (septiembre de 2023) | rectángulo, repetido reflejado | 25 |
+| 4 | Seis de Karakhanid (Uzgen) | #SMPJun25 (junio de 2025) | rectángulo, repetido reflejado | 16 |
+| 5 | Doce del imán Bujari (Samarcanda) | #SMPJan24 (enero de 2024) | rectángulo, repetido reflejado | 29 |
 
 ## Cómo está hecha
 
@@ -19,6 +21,8 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
 - `src/js/patrones.js`: los patrones (`PATRONES`). Cada paso tiene su texto, sus líneas de lápiz (`cons`), sus tramos de rotulador (`tinta`), los cruces marcados (`cuadros`) y dónde pinchar el compás (`compas`). Cada patrón lleva el borde de la pieza (`borde`) y cómo se repite (`rep`: dos desplazamientos `v1`, `v2` y, si la pieza va reflejada, sus `copias`).
   - Málaga y Alhambra: escritos a mano con la geometría del pack. En la Alhambra todo sale del radio OC (`r`), con `a = r·sen 22,5°` y `b = r·cos 22,5°`; la prueba comprueba las coincidencias exactas de la construcción.
   - Thatta: la construcción, a mano; los tramos de rotulador (`THATTA`), sacados de las figuras del pack con un detector (tramos azules entre cruces exactos), simetrizados con el giro de media vuelta y repartidos por los pasos 23 a 28 del pack.
+  - Karakhanid (`KARA`): detector de rectas (todas las rectas en direcciones múltiplos de 30° que pasan por puntos de la construcción, midiendo dónde van en azul), extremos ajustados a cruces exactos y simetrizados con la media vuelta.
+  - Samarcanda (`SAMA`): grafo del esqueleto de la figura final (cruces y tramos rectos), vértices ajustados a cruces exactos de la construcción cuando caen a menos de 1,6 px y, si no, al punto que mejor casa con sus líneas. Las estrellas de seis giradas no tienen gemelo al girar media vuelta (el patrón es DSSDSS), así que no se simetriza.
 - `src/js/caras.js`: el mosaico (la pieza y sus copias, repetidas) y las piezas para colorear: grafo plano de las líneas de la pieza y de sus vecinas; de cada figura se guarda una sola copia (la que tiene el centro en la pieza de referencia), así una figura que pasa de una pieza a otra se pinta entera.
 - `src/js/pdf.js`: PDF vectorial de una página, sin librerías.
 - `src/js/app.js`: pantallas; `src/js/ajustes.js`: ajustes, novedades y actualización automática; `src/js/kit.js`: ayuda para instalar (pieza común).

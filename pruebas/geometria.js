@@ -10,7 +10,7 @@ const enRecta = ([a, b], p, tol = 1e-6) => { const d = G.sub(b, a); return Math.
 const enCirc = (c, p) => Math.abs(G.dist(c.c, p) - c.r) < 1e-6;
 const enArco = (k, p) => { if (Math.abs(G.dist(k.c, p) - k.r) > 1e-6) return false; let a = Math.atan2(p.y - k.c.y, p.x - k.c.x) / G.R; while (a < k.a1 - 1e-6) a += 360; return a <= k.a2 + 1e-6; };
 // Número de pasos de cada pack (sin la portada) y lo que se ha juntado en la app
-const PASOS = { malaga: 12, 'alhambra-barca': 22, thatta: 25 };
+const PASOS = { malaga: 12, 'alhambra-barca': 22, thatta: 25, karakhanid: 16, samarcanda: 29 };
 comprobar(PAT.length >= 3, 'Faltan patrones');
 for (const pat of PAT) {
   const n = pat.id;
@@ -33,11 +33,13 @@ for (const pat of PAT) {
     (p.cons || []).forEach(e => { if (e.t === 'c') circs.push(e); else if (e.t === 'k') arcos.push(e); else if (e.t !== 'x') lineas.push(...segsDe(e)); });
     const marcas = [...(p.cuadros || []), ...(p.compas || [])];
     for (const q of marcas) {
-      const nl = lineas.filter(s => enSeg(s, q)).length + circs.filter(c => enCirc(c, q)).length + arcos.filter(c => enArco(c, q)).length + (G.len(q) < 1e-9 ? 2 : 0);
+      const propiasT = p.libre ? CARAS.tintaDe(pat) : [];
+      const nl = lineas.filter(s => enSeg(s, q)).length + propiasT.filter(s => enSeg(s, q)).length + circs.filter(c => enCirc(c, q)).length + arcos.filter(c => enArco(c, q)).length + (G.len(q) < 1e-9 ? 2 : 0);
       comprobar(nl >= 2, `${n} paso ${k + 1}: el punto marcado (${q.x.toFixed(3)}, ${q.y.toFixed(3)}) no es un cruce`);
     }
     // Rotulador: cada extremo es un cruce de líneas de construcción y cada tramo va por una línea ya trazada
-    const propias = p.libre ? (p.tinta || []).flatMap(segsDe) : [];
+    // En los pasos libres el punto marcado puede ser un cruce con un tramo que se dibuja después: cuenta toda la tinta de la pieza
+    const propias = p.libre ? CARAS.tintaDe(pat) : [];
     for (const e of p.tinta || []) for (const s of segsDe(e)) {
       for (const q of s) {
         const nl = lineas.filter(l => enSeg(l, q)).length + circs.filter(c => enCirc(c, q)).length + propias.filter(l => l !== s && enSeg(l, q) && !(G.dist(l[0], s[0]) < 1e-9 && G.dist(l[1], s[1]) < 1e-9)).length;

@@ -5,7 +5,7 @@
    rep (se repite la pieza). Los textos son propios; la construcción sigue los «Tutorial Packs» de Samira Mian.
    rep.v1 y rep.v2: los dos desplazamientos con que la pieza se repite; borde: el contorno de la pieza. */
 const PATRONES = (function () {
-  const G = GEO, { arco, marca, rotulo, P, pol, cp, seg, circ, poli, giros, X, rayo, cadena, rotP, rotE, dist, add, sub, mul } = G;
+  const G = GEO, { arco, marca, rotulo, P, pol, cp, seg, circ, poli, giros, X, XC, rayo, cadena, rotP, rotE, dist, add, sub, mul, dot } = G;
   const L = [];
   const R = G.R, S3 = Math.sqrt(3);
   // Recta que pasa por q con dirección d (grados), recortada por un polígono convexo (lista de lados)
@@ -153,6 +153,122 @@ const PATRONES = (function () {
         { libre: true, txt: 'Dibuja los dos tramos que bajan desde los lados largos del rectángulo.', tinta: de(THATTA.p27) },
         { libre: true, txt: 'Por último, la línea que pasa por el centro y los dos tramos cortos de los lados largos.', tinta: de(THATTA.p28) },
         { rep: true, txt: 'La pieza está terminada. Para el mosaico, cálcala en papel vegetal y, al lado, cálcala dada la vuelta (reflejada, como en un espejo). Esas dos piezas juntas se repiten en filas; en cada esquina sale una roseta de diez.' },
+        { fin: true, txt: 'El dibujo está terminado.' }]
+    });
+  })();
+
+  // ---------- 4 · Karakhanid, Uzgen (seis) ----------
+  // Tramos de rotulador sacados de las figuras del pack con el detector de rectas (direcciones cada 30°) y ajustados a cruces exactos.
+  const KARA = {
+    p9: [[-0.25, -0.4330127019, 0.25, -0.4330127019], [-0.25, 0.4330127019, 0.25, 0.4330127019], [0.25, 0.4330127019, 0, 0.8660254038], [0, -0.8660254038, -0.25, -0.4330127019], [0.25, -0.4330127019, 0.5, 0], [-0.5, 0, -0.25, 0.4330127019]],
+    p10: [[-0.5, -0.1220084679, 0.5, 0.4553418013], [-0.5, -0.4553418013, 0.5, 0.1220084679]],
+    p11: [[0.5, -0.5773502692, -0.3333333333, 0.8660254038], [0.3333333333, -0.8660254038, -0.5, 0.5773502692]],
+    p12: [[0.3556624327, 0.2053418013, 0.3556624327, 0.8660254038], [-0.3556624327, -0.8660254038, -0.3556624327, -0.2053418013]],
+    p13: [[-0.3556624327, -0.2053418013, -0.5, -0.1220084679], [0.3556624327, 0.2053418013, 0.5, 0.1220084679]],
+    p14: [[-0.5, -0.7216878365, 0.4166666667, -0.7216878365], [-0.4166666667, 0.7216878365, 0.5, 0.7216878365]],
+    p15: [[0.4166666667, -0.7216878365, 0.5, -0.5773502692], [-0.5, 0.5773502692, -0.4166666667, 0.7216878365]]
+  };
+  (function () {
+    const O = P(0, 0), E = cp(0), W = cp(180), S3 = Math.sqrt(3), w = 0.5, h = S3 / 2, rr = 1 / (2 * S3), yh = rr;
+    const xc = Math.sqrt(1 - yh * yh);
+    const rect = [cp(60), cp(120), cp(240), cp(300)];
+    const cen = [P(0, 1 / S3), P(w, rr), P(-w, -rr), P(0, -1 / S3), cp(120), cp(300)];
+    const de = L => L.map(t => seg(P(t[0], t[1]), P(t[2], t[3])));
+    const ext = L => L.flatMap(t => [P(t[0], t[1]), P(t[2], t[3])]);
+    L.push({
+      id: 'karakhanid', n: 4, nombre: 'Seis de Karakhanid', lugar: 'Mausoleos karajánidas', ciudad: 'Uzgen, Kirguistán', fecha: 'junio de 2025', pack: '#SMPJun25',
+      div: 12, giro: 180, dificultad: 2, radio: 7, vista: 1.17, vistaRep: 2.1,
+      pieza: 'rectángulo', borde: poli(rect, true),
+      rep: { v1: P(4 * w, 0), v2: P(2 * w, 2 * h), copias: [[1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, 2 * w, 0]] },
+      intro: 'Estrellas de seis y ranuras alargadas. Se dibuja un rectángulo y se repite reflejado, doblando el papel vegetal.',
+      pasos: [
+        { txt: 'Pincha el compás en el centro y traza una circunferencia. Con la regla, traza un diámetro horizontal.', cons: [circ(O, 1), seg(P(-1.12, 0), P(1.12, 0))], compas: [O], cuadros: [E, W] },
+        { txt: 'Con la misma abertura, pincha en el punto de la derecha y traza un arco que pase por el centro; haz lo mismo desde el de la izquierda. Cortan la circunferencia en cuatro puntos.', cons: [arco(E, 1, 100, 260), arco(W, 1, -80, 80)], compas: [E, W], cuadros: [60, 120, 240, 300].map(a => cp(a)) },
+        { txt: 'Dibuja una estrella de seis puntas: dos triángulos, cada uno uniendo tres de los seis puntos (uno sí y otro no).', cons: [...cadena([cp(0), cp(120), cp(240)], true), ...cadena([cp(180), cp(60), cp(300)], true)] },
+        { txt: 'Traza cuatro líneas horizontales: una arriba y otra abajo uniendo los puntos de la circunferencia, y otras dos por los cruces marcados de la estrella, de lado a lado de la circunferencia.', cons: [seg(cp(120), cp(60)), seg(cp(240), cp(300)), seg(P(-xc, yh), P(xc, yh)), seg(P(-xc, -yh), P(xc, -yh))], cuadros: [P(w, rr), P(-w, rr), P(w, -rr), P(-w, -rr)] },
+        { txt: 'Traza dos diámetros en aspa, uniendo cada punto de arriba con el de abajo del lado contrario.', cons: [seg(cp(120), cp(300)), seg(cp(60), cp(240))] },
+        { txt: 'Traza el diámetro vertical y otros dos diámetros que pasan por los cruces marcados de la estrella. Marca dónde el diámetro vertical corta la estrella.', cons: [seg(P(0, -1.1), P(0, 1.1)), seg(pol(1.1, 30), pol(1.1, 210)), seg(pol(1.1, 150), pol(1.1, 330))], cuadros: [P(0, 1 / S3), P(0, -1 / S3)] },
+        { txt: 'Pincha en el punto marcado de arriba y abre el compás hasta la línea horizontal de arriba. Con esa abertura, traza seis circunferencias pequeñas con centro en los puntos marcados.', cons: cen.map(c => circ(c, rr)), compas: cen, cuadros: [P(0, h)] },
+        { txt: 'El rectángulo que une los cuatro puntos de arriba y de abajo es la pieza. El resto del mosaico se hace doblando el papel vegetal, como en un espejo.', cons: cadena(rect, true) },
+        { libre: true, txt: 'Con el rotulador, dibuja dos figuras en forma de Z: cada tramo une dos puntos marcados donde las circunferencias pequeñas cortan las líneas.', tinta: de(KARA.p9), cuadros: ext(KARA.p9) },
+        { libre: true, txt: 'Dibuja dos líneas paralelas inclinadas de lado a lado del rectángulo. Cada una pasa por los dos puntos marcados donde una circunferencia pequeña toca una línea horizontal (uno está fuera del rectángulo).', tinta: de(KARA.p10), cuadros: [P(-w - rr, -rr), P(w - rr, rr), P(-w + rr, -rr), P(w + rr, rr)] },
+        { libre: true, txt: 'Dibuja otras dos líneas paralelas, inclinadas hacia el otro lado, por los puntos marcados en el borde y en las circunferencias de las esquinas.', tinta: de(KARA.p11), cuadros: ext(KARA.p11).concat([add(cp(120), pol(rr, -30)), add(cp(300), pol(rr, 150))]) },
+        { libre: true, txt: 'Dibuja dos tramos verticales. Cada uno va por la línea que une los dos puntos marcados de dos circunferencias pequeñas, desde un diámetro hasta el borde del rectángulo.', tinta: de(KARA.p12), cuadros: [pol(1 - rr, 300), add(cen[1], pol(rr, 240)), pol(1 - rr, 120), add(cen[2], pol(rr, 60))].concat(ext(KARA.p12)) },
+        { libre: true, txt: 'Une el pie de cada tramo vertical con el punto marcado del lado del rectángulo.', tinta: de(KARA.p13), cuadros: ext(KARA.p13) },
+        { libre: true, txt: 'Por último, una línea horizontal cerca de cada lado corto, con un tramo corto inclinado en su extremo.', tinta: de(KARA.p14).concat(de(KARA.p15)), cuadros: ext(KARA.p14).concat(ext(KARA.p15)) },
+        { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal, dobla el papel por un lado largo del rectángulo y cálcala otra vez en la otra mitad (reflejada). Esas dos piezas juntas se repiten en filas.' },
+        { fin: true, txt: 'El dibujo está terminado.' }]
+    });
+  })();
+
+  // ---------- 5 · Mausoleo del imán Bujari, Samarcanda (doce) ----------
+  // Tramos de rotulador: grafo del esqueleto de la figura final del pack (vértices ajustados a cruces exactos de la
+  // construcción cuando caen a menos de 1,6 px; si no, al punto que mejor casa con sus líneas), repartidos por los pasos 18-27.
+  const SAMA = {
+    p18: [[0.5, 0.7113248654, 0.2886751346, 0.6547005384], [0.2886751346, 0.6547005384, 0.1651865009, 0.5381882771], [0.1651865009, 0.5381882771, 0.1339745962, 0.5], [0.1339745962, 0.5, 0.0773502692, 0.2886751346], [0.0773502692, 0.2886751346, 0.1339745962, 0.0773502692], [-0.5, 0.1339745962, -0.2901290785, 0.0832233066], [0.1339745962, 0.0773502692, 0.2886751346, -0.0773502692], [-0.2901290785, 0.0832233066, -0.1339745962, -0.0773502692], [0.2886751346, -0.0773502692, 0.5, -0.1339745962], [-0.1339745962, -0.0773502692, -0.0783043889, -0.2842030831], [-0.0783043889, -0.2842030831, -0.1339745962, -0.5], [-0.1339745962, -0.5, -0.2886751346, -0.6547005384], [-0.2886751346, -0.6547005384, -0.4903106851, -0.7091260206]],
+    p19: [[0.1666666667, 0.8660254038, 0.3556624327, 0.5386751346], [-0.1597098875, 0.2899858799, 0.0773502692, 0.2886751346], [0.0773502692, 0.2886751346, 0.2168166803, 0.2901421547], [-0.1597098875, 0.2899858799, -0.2901290785, 0.0832233066], [0.3556624327, 0.0386751346, 0.1666666667, -0.2886751346], [-0.3947661915, -0.1070363786, -0.4870168316, -0.2662707618], [-0.4870168316, -0.2662707618, -0.493994756, -0.2881673905], [-0.493994756, -0.2881673905, -0.2874163684, -0.2877741798], [-0.0783043889, -0.2842030831, 0.1666666667, -0.2886751346], [-0.493994756, -0.2881673905, -0.4795737123, -0.3268206039], [-0.4795737123, -0.3268206039, -0.3914157139, -0.472155635], [-0.2886751346, -0.6547005384, -0.174772928, -0.8571715838], [-0.2901290785, 0.0832233066, -0.3947661915, -0.1070363786], [-0.2874163684, -0.2877741798, -0.0783043889, -0.2842030831], [-0.3914157139, -0.472155635, -0.2886751346, -0.6547005384]],
+    p20: [[-0.5, 0.8660254038, -0.2122343688, 0.6924857629], [-0.2122343688, 0.6924857629, -0.0358983849, 0.5980762114], [-0.0358983849, 0.5980762114, 0.1339745962, 0.5], [0.3206467109, 0.3929805589, 0.4972701437, 0.2905545933], [0.4972701437, 0.2905545933, 0.3205158257, 0.1839382712], [0.1339745962, 0.0773502692, -0.25, -0.1443375673], [-0.25, -0.4330127019, 0.5, -0.8660254038], [0.1339745962, 0.5, 0.3206467109, 0.3929805589], [0.3205158257, 0.1839382712, 0.1339745962, 0.0773502692]],
+    p21: [[-0.5, 0, -0.3947661915, -0.1070363786], [-0.3947661915, -0.1070363786, -0.25, -0.1443375673], [-0.25, -0.4330127019, -0.3914157139, -0.472155635], [-0.3914157139, -0.472155635, -0.5, -0.5773502692], [-0.25, -0.1443375673, -0.2874163684, -0.2877741798], [-0.2874163684, -0.2877741798, -0.25, -0.4330127019]],
+    p22: [[0.3556624327, 0.5386751346, 0.5, 0.5002783449], [0.3556624327, 0.5386751346, 0.3206467109, 0.3929805589], [0.5, 0.5002783449, 0.4972701437, 0.2905545933], [0.3206467109, 0.3929805589, 0.2168166803, 0.2901421547], [0.2168166803, 0.2901421547, 0.3205158257, 0.1839382712], [0.4972701437, 0.2905545933, 0.5, 0.0768830026], [0.3205158257, 0.1839382712, 0.3556624327, 0.0386751346], [0.5, 0.0768830026, 0.3556624327, 0.0386751346]],
+    p23: [[-0.5, 0.8660254038, -0.3333333333, 0.5773502692], [-0.3333333333, 0.5773502692, -0.2235577111, 0.404262918], [-0.2235577111, 0.404262918, -0.1597098875, 0.2899858799], [0.0773502692, 0.2886751346, -0.0773502692, 0.1339745962], [-0.1597098875, 0.2899858799, -0.0773502692, 0.1339745962], [-0.0773502692, 0.1339745962, -0.2901290785, 0.0832233066], [-0.0773502692, 0.1339745962, 0.2320508076, -0.4019237886], [0.0773502692, -0.1339745962, -0.0783043889, -0.2842030831], [0.2320508076, -0.4019237886, 0.3312447293, -0.5690803217], [0.3312447293, -0.5690803217, 0.5, -0.8660254038], [-0.2886751346, -0.6547005384, -0.3452994616, -0.8660254038], [0.3452994616, 0.8660254038, 0.2886751346, 0.6547005384], [0.2886751346, -0.0773502692, 0.0773502692, -0.1339745962]],
+    p24: [[0.5, 0.8660254038, -0.5, 0.8660254038], [0.5, 0.8660254038, 0.5, 0.5002783449], [-0.5, 0.8660254038, -0.5, 0], [0.5, 0.0768830026, 0.5, -0.3300287], [0.5, -0.3300287, 0.4919168073, -0.5278649975], [0.4919168073, -0.5278649975, 0.5, -0.8660254038], [-0.5, -0.5773502692, -0.4903106851, -0.7091260206], [-0.4903106851, -0.7091260206, -0.5, -0.8660254038], [-0.5, -0.8660254038, -0.3452994616, -0.8660254038], [-0.3452994616, -0.8660254038, -0.174772928, -0.8571715838], [-0.174772928, -0.8571715838, -0.0358983849, -0.8660254038], [-0.0358983849, -0.8660254038, 0.5, -0.8660254038]],
+    p25: [[-0.1666666667, 0.8660254038, -0.1056624327, 0.7603629711], [-0.1056624327, 0.7603629711, -0.2122343688, 0.6924857629], [-0.2122343688, 0.6924857629, -0.2113248654, 0.5773502692], [-0.3333333333, 0.5773502692, -0.2113248654, 0.5773502692], [-0.3333333333, 0.5773502692, -0.3943375673, 0.4716878365], [-0.5, 0.5326920705, -0.3943375673, 0.4716878365], [0.3943375673, -0.4716878365, 0.4919168073, -0.5278649975], [0.3943375673, -0.4716878365, 0.3312447293, -0.5690803217], [0.2113248654, -0.5773502692, 0.3312447293, -0.5690803217], [0.2113248654, -0.5773502692, 0.2113248654, -0.6993587371], [0.2113248654, -0.6993587371, 0.1056624327, -0.7603629711], [0.1056624327, -0.7603629711, 0.1666666667, -0.8660254038]],
+    p26: [[-0.1056624327, 0.7603629711, 0.0735571585, 0.7075317547], [0.0735571585, 0.7075317547, 0.2886751346, 0.6547005384], [-0.2113248654, 0.5773502692, -0.0794911022, 0.4456553069], [-0.3943375673, 0.4716878365, -0.3452994616, 0.2886751346], [-0.0794911022, 0.4456553069, 0.0773502692, 0.2886751346], [-0.3452994616, 0.2886751346, -0.2901290785, 0.0832233066], [0.2886751346, -0.0773502692, 0.3465171967, -0.2868443667], [-0.0783043889, -0.2842030831, 0.0747595264, -0.4478629711], [0.0747595264, -0.4478629711, 0.2113248654, -0.5773502692], [-0.2886751346, -0.6547005384, -0.0708111308, -0.7240035011], [-0.0708111308, -0.7240035011, 0.1056624327, -0.7603629711], [0.3465171967, -0.2868443667, 0.3943375673, -0.4716878365]],
+    p27: [[0.0358983849, 0.8660254038, 0.0735571585, 0.7075317547], [0.0735571585, 0.7075317547, -0.0358983849, 0.5980762114], [-0.0358983849, 0.5980762114, -0.0794911022, 0.4456553069], [-0.0794911022, 0.4456553069, -0.2235577111, 0.404262918], [-0.2235577111, 0.404262918, -0.3452994616, 0.2886751346], [-0.5, 0.3303244742, -0.3452994616, 0.2886751346], [0.3465171967, -0.2868443667, 0.5, -0.3300287], [0.3465171967, -0.2868443667, 0.2320508076, -0.4019237886], [0.2320508076, -0.4019237886, 0.0747595264, -0.4478629711], [0.0747595264, -0.4478629711, 0.0358983849, -0.5980762114], [-0.0708111308, -0.7240035011, -0.0358983849, -0.8660254038]]
+  };
+  (function () {
+    const O = P(0, 0), E = cp(0), W = cp(180), S3 = Math.sqrt(3), w = 0.5, h = S3 / 2, rr = 1 / (2 * S3), rb = 1 - 1 / S3, rc = 1 / S3 - rb;
+    const A = cp(120), A2 = cp(300), C1 = P(-w, -rr), C2 = P(w, rr), B = P(0, -1), xc = Math.sqrt(1 - rr * rr), xq = Math.sqrt(1 - 1 / 3);
+    const rect = [cp(60), cp(120), cp(240), cp(300)];
+    const s5a = seg(C1, P(0, 1 / S3)), s5b = seg(P(0, -1 / S3), C2);
+    const Cc = X(seg(A, B), s5a);
+    const gC1 = circ(C1, rb), gC2 = circ(C2, rb);
+    const Dd = XC(seg(A, B), gC1).reduce((m, q) => dist(q, Cc) > dist(m, Cc) ? q : m);
+    const lejos = (pts, q) => pts.reduce((m, x) => dist(x, q) > dist(m, q) ? x : m);
+    const corteG = (c0, ang, g) => { const L = XC(seg(c0, add(c0, pol(1, ang))), g); return L.filter(q => dot(sub(q, c0), pol(1, ang)) > 0).reduce((m, q) => dist(q, c0) < dist(m, c0) ? q : m); };
+    const R345 = corteG(A, 345, gC2), R315 = corteG(A, 315, gC2), R285 = Cc;
+    const r1 = dist(A, X(seg(A, add(A, pol(1, 315))), s5a)), r2 = 1 / Math.sqrt(6), r3 = 1 / 3;
+    const de = L => L.map(t => seg(P(t[0], t[1]), P(t[2], t[3])));
+    const ext = L => L.flatMap(t => [P(t[0], t[1]), P(t[2], t[3])]);
+    const gira = els => [].concat(els, els.map(e => rotE(e, 180)));
+    const hexg = c => [0, 60].flatMap(t => cadena([0, 1, 2].map(j => add(c, pol(rr, t + 120 * j))), true));
+    const L6a = cortada(C2, 120, [seg(P(-1.2, h), P(1.2, h)), seg(P(-1.2, -1.2), P(1.2, -1.2))].concat([seg(P(1.2, -1.2), P(1.2, 1.2))]));
+    const ink = n => ({ libre: true, tinta: de(SAMA['p' + n]), cuadros: ext(SAMA['p' + n]) });
+    L.push({
+      id: 'samarcanda', n: 5, nombre: 'Doce del imán Bujari', lugar: 'Imán Bujari', ciudad: 'Samarcanda', fecha: 'enero de 2024', pack: '#SMPJan24',
+      div: 12, giro: 0, dificultad: 3, radio: 8, vista: 1.17, vistaRep: 2.1,
+      pieza: 'rectángulo', borde: poli(rect, true),
+      rep: { v1: P(4 * w, 0), v2: P(2 * w, 2 * h), copias: [[1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, 2 * w, 0]] },
+      intro: 'Una ventana con estrellas de doce, de seis y de cuatro. Un rectángulo que se repite reflejado.',
+      pasos: [
+        { txt: 'Traza una circunferencia y su diámetro horizontal. Con la misma abertura, pincha en los puntos de la derecha y de la izquierda y traza arcos que pasen por el centro: cortan la circunferencia en cuatro puntos.', cons: [circ(O, 1), seg(P(-1.12, 0), P(1.12, 0)), arco(E, 1, 100, 260), arco(W, 1, -80, 80)], compas: [O, E, W], cuadros: rect },
+        { txt: 'Une los cuatro puntos: es un rectángulo, la pieza que se repite. Traza también sus dos diagonales.', cons: [...cadena(rect, true), seg(cp(120), cp(300)), seg(cp(60), cp(240))] },
+        { txt: 'Une el punto de la derecha con las dos esquinas de la izquierda del rectángulo, y el de la izquierda con las dos de la derecha.', cons: [seg(E, cp(120)), seg(E, cp(240)), seg(W, cp(60)), seg(W, cp(300))] },
+        { txt: 'Traza el diámetro vertical y otros dos diámetros por los cruces marcados.', cons: [seg(P(0, -1.1), P(0, 1.1)), seg(pol(1.1, 30), pol(1.1, 210)), seg(pol(1.1, 150), pol(1.1, 330))], cuadros: [C1, C2, P(-w, rr), P(w, -rr)] },
+        { txt: 'Traza dos líneas horizontales por los cruces marcados y dos líneas inclinadas: cada una une un cruce de un lado con el punto marcado del diámetro vertical.', cons: [seg(P(-xc, rr), P(xc, rr)), seg(P(-xc, -rr), P(xc, -rr)), s5a, s5b], cuadros: [P(0, 1 / S3), P(0, -1 / S3), C1, C2] },
+        { txt: 'Traza dos líneas inclinadas hacia el otro lado, cada una por un cruce marcado, desde el lado del rectángulo hasta la circunferencia.', cons: gira([seg(P(1 / 6, h), XC(seg(P(1 / 6, h), C2), circ(O, 1)).reduce((m, q) => q.y < m.y ? q : m))]), cuadros: [C2, C1] },
+        { txt: 'Une A (la esquina de arriba a la izquierda) con B (el punto de abajo de la circunferencia). Marca C, donde corta la línea inclinada del paso 5.', cons: [seg(A, B), rotulo(A, 'A', 150), rotulo(B, 'B', -60), rotulo(Cc, 'C', 160)], cuadros: [A, B, Cc] },
+        { txt: 'Pincha en el cruce marcado de abajo a la izquierda, abre el compás hasta C y traza una circunferencia (corta también la línea AB en D). Traza otra igual con centro en el cruce de arriba a la derecha.', cons: [gC1, gC2, rotulo(Dd, 'D', -20)], compas: [C1, C2], cuadros: [Cc, Dd] },
+        { txt: 'Desde los mismos dos centros, traza dos circunferencias más pequeñas que llegan al diámetro horizontal.', cons: [circ(C1, rr), circ(C2, rr)], compas: [C1, C2], cuadros: [P(-w, 0), P(w, 0)] },
+        { txt: 'Traza tres circunferencias pequeñas que tocan las dos circunferencias grandes: una en el centro y otra en cada una de las otras dos esquinas.', cons: [circ(O, rc), circ(cp(60), rc), circ(cp(240), rc)], compas: [O, cp(60), cp(240)], cuadros: [pol(rc, 30), pol(rc, 210)] },
+        { txt: 'Traza dos líneas horizontales más, por los puntos marcados del diámetro vertical.', cons: [seg(P(-xq, 1 / S3), P(xq, 1 / S3)), seg(P(-xq, -1 / S3), P(xq, -1 / S3))], cuadros: [P(0, 1 / S3), P(0, -1 / S3)] },
+        { txt: 'Desde la esquina A traza tres líneas hasta los puntos marcados de las circunferencias grandes. Haz lo mismo desde la esquina opuesta.', cons: gira([seg(A, R345), seg(A, R315), seg(A, R285)]), cuadros: gira([R345, R315, R285]) },
+        { txt: 'Pincha en A y abre el compás hasta el cruce marcado (la línea del centro con la inclinada del paso 5). Traza un arco grande; haz lo mismo desde la esquina opuesta.', cons: [arco(A, r1, 255, 360), arco(A2, r1, 75, 180)], compas: [A, A2], cuadros: gira([X(seg(A, add(A, pol(1, 315))), s5a)]) },
+        { txt: 'Otro arco desde las mismas esquinas, más pequeño: hasta donde la línea del centro corta la horizontal del paso 11.', cons: [arco(A, r2, 255, 360), arco(A2, r2, 75, 180)], compas: [A, A2], cuadros: gira([add(A, pol(r2, 315))]) },
+        { txt: 'Y un tercer arco, hasta donde la diagonal del rectángulo corta esa misma horizontal.', cons: [arco(A, r3, 255, 360), arco(A2, r3, 75, 180)], compas: [A, A2], cuadros: gira([add(A, pol(r3, 300))]) },
+        { txt: 'Une los dos puntos marcados del arco grande (en la primera y en la última línea que salen de A). Repite en la esquina opuesta.', cons: gira([seg(add(A, pol(r1, 285)), add(A, pol(r1, 345)))]), cuadros: gira([add(A, pol(r1, 285)), add(A, pol(r1, 345))]) },
+        { txt: 'Dentro de las dos circunferencias pequeñas, dibuja a lápiz una estrella de seis puntas (dos triángulos). Servirán de guía para las estrellas giradas.', cons: [...hexg(C1), ...hexg(C2)], cuadros: [C1, C2].flatMap(c => [0, 1, 2, 3, 4, 5].map(j => add(c, pol(rr, 60 * j)))) },
+        Object.assign(ink(18), { txt: 'Con el rotulador, dibuja las dos líneas quebradas en forma de C alrededor de las circunferencias grandes. Cada tramo une dos puntos marcados.' }),
+        Object.assign(ink(19), { txt: 'Dibuja los tramos que salen de las C hacia los lados y forman una estrella de seis abajo a la izquierda.' }),
+        Object.assign(ink(20), { txt: 'Dibuja las líneas largas que salen de las esquinas A y de la opuesta, y los tramos que las acompañan.' }),
+        Object.assign(ink(21), { txt: 'Dibuja la estrella girada del lado izquierdo, guiándote por la estrella de lápiz de la circunferencia pequeña.' }),
+        Object.assign(ink(22), { txt: 'Termina los tramos alrededor de esa estrella girada.' }),
+        Object.assign(ink(23), { txt: 'Dibuja la estrella girada de arriba a la derecha y sus tramos.' }),
+        Object.assign(ink(24), { txt: 'Dibuja los lados del rectángulo que forman parte del dibujo y los tramos que llegan a ellos.' }),
+        Object.assign(ink(25), { txt: 'Sigue con los tramos marcados de la parte de arriba.' }),
+        Object.assign(ink(26), { txt: 'Sigue con los tramos marcados de la parte de abajo.' }),
+        Object.assign(ink(27), { txt: 'Por último, los tramos que faltan. Comprueba que ninguna línea queda suelta.' }),
+        { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal y repítela reflejada, doblando el papel por un lado largo. En cada esquina donde se juntan cuatro piezas aparece la estrella de doce.' },
         { fin: true, txt: 'El dibujo está terminado.' }]
     });
   })();

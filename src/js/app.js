@@ -98,7 +98,7 @@
     const u = EST.ultimo && porId(EST.ultimo.id);
     const ETAPA = { trazar: 'Trazar', colorear: 'Colorear', papel: 'En papel' };
     main.innerHTML = `
-      <section class="banda"><div><h1>Rosetas</h1><p>Mosaicos islámicos de Málaga, la Alhambra y Thatta, paso a paso y con regla y compás, a partir de los «Tutorial Packs» de Samira Mian. Se dibuja una pieza y se repite.</p></div>${mini(PATRONES[1] || PATRONES[0]).replace('class="dib"', 'class="dib" style="--d-tinta:var(--accent-t);color:var(--accent-t)"')}</section>
+      <section class="banda"><div><h1>Rosetas</h1><p>Mosaicos islámicos de Málaga, la Alhambra, Thatta, Samarcanda y Uzgen, paso a paso y con regla y compás, a partir de los «Tutorial Packs» de Samira Mian. Se dibuja una pieza y se repite.</p></div>${mini(PATRONES[1] || PATRONES[0]).replace('class="dib"', 'class="dib" style="--d-tinta:var(--accent-t);color:var(--accent-t)"')}</section>
       ${u ? `<a class="seguir" href="#e/${u.id}/${EST.ultimo.etapa}">${mini(u)}<span><small>Seguir donde lo dejaste</small><b>${esc(u.nombre)}</b> · ${ETAPA[EST.ultimo.etapa] || 'Trazar'}${EST.ultimo.etapa === 'trazar' && PP(u.id).paso ? `, paso ${PP(u.id).paso} de ${u.pasos.length}` : ''}</span></a>` : ''}
       <h2>Los patrones</h2>
       <ul class="galeria">${PATRONES.map(p => `<li><a class="tarjeta" href="#e/${p.id}/trazar">${mini(p)}<span><b><span class="num">${p.n}</span>${esc(p.nombre)}</b><span class="lugar">${esc(p.lugar)}, ${esc(p.ciudad)} · pack de ${esc(p.fecha)}</span>
