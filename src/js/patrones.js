@@ -9,7 +9,16 @@ const PATRONES = (function () {
   const L = [];
   const R = G.R, S3 = Math.sqrt(3);
   // Recta que pasa por q con dirección d (grados), recortada por un polígono convexo (lista de lados)
-  const cortada = (q, d, lados) => { const u = pol(1, d); return seg(rayo(q, mul(u, -1), lados), rayo(q, u, lados)); };
+  // Recta que pasa por q con dirección d (grados), recortada por un polígono convexo (lista de lados); vale también si q está fuera
+  const cortada = (q, d, lados) => {
+    const u = pol(1, d), ts = [];
+    for (const l of lados) {
+      const r = sub(l.b, l.a), den = G.crs(u, r); if (Math.abs(den) < 1e-12) continue;
+      const w = sub(l.a, q), t = G.crs(w, r) / den, v = G.crs(w, u) / den;
+      if (v > -1e-9 && v < 1 + 1e-9) ts.push(t);
+    }
+    return seg(add(q, mul(u, Math.min(...ts))), add(q, mul(u, Math.max(...ts))));
+  };
 
   // ---------- 1 · Alcazaba de Málaga (seis) ----------
   (function () {
@@ -269,6 +278,136 @@ const PATRONES = (function () {
         Object.assign(ink(26), { txt: 'Sigue con los tramos marcados de la parte de abajo.' }),
         Object.assign(ink(27), { txt: 'Por último, los tramos que faltan. Comprueba que ninguna línea queda suelta.' }),
         { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal y repítela reflejada, doblando el papel por un lado largo. En cada esquina donde se juntan cuatro piezas aparece la estrella de doce.' },
+        { fin: true, txt: 'El dibujo está terminado.' }]
+    });
+  })();
+
+  // ---------- 6 · Mezquita de Al-Rifa'i, El Cairo (doce y seis) ----------
+  // Tramos de rotulador: rectas medidas sobre la figura final del pack (paso 29), agrupadas por familias y hechas
+  // exactamente simétricas (seis giros y seis espejos); cada extremo es el cruce exacto de dos de esas rectas o del borde.
+  // Las rectas guía están medidas sobre el pack: Samira las construye con compás en sus pasos 1 a 24.
+  const CAIRO = {
+    p25: [[-0.1513912937, -0.565, -0.1125833025, -0.565], [0.1125833025, -0.565, 0.1513912937, -0.565], [-0.1513912937, 0.565, -0.1125833025, 0.565], [0.1125833025, 0.565, 0.1513912937, 0.565], [0.4136087063, -0.4136087063, 0.4330127019, -0.38], [0.5455960044, -0.185, 0.565, -0.1513912937], [-0.565, 0.1513912937, -0.5455960044, 0.185], [-0.4330127019, 0.38, -0.4136087063, 0.4136087063], [0.4136087063, 0.4136087063, 0.4330127019, 0.38], [0.5455960044, 0.185, 0.565, 0.1513912937], [-0.565, -0.1513912937, -0.5455960044, -0.185], [-0.4330127019, -0.38, -0.4136087063, -0.4136087063], [0.37, -0.8660254038, 0.4330127019, -0.8296450034], [0.5019872981, -0.7898225017, 0.565, -0.7534421013], [0.37, 0.8660254038, 0.4330127019, 0.8296450034], [0.5019872981, 0.7898225017, 0.565, 0.7534421013], [0.935, -0.1125833025, 0.935, -0.0398225017], [0.935, 0.0398225017, 0.935, 0.1125833025], [-0.565, 0.7534421013, -0.5019872981, 0.7898225017], [-0.4330127019, 0.8296450034, -0.37, 0.8660254038], [-0.935, -0.1125833025, -0.935, -0.0398225017], [-0.935, 0.0398225017, -0.935, 0.1125833025], [-0.565, -0.7534421013, -0.5019872981, -0.7898225017], [-0.4330127019, -0.8296450034, -0.37, -0.8660254038], [-0.37, -0.8660254038, 0, -0.6524058042], [0.565, -0.3262029021, 0.935, -0.1125833025], [-0.37, 0.8660254038, 0, 0.6524058042], [0.565, 0.3262029021, 0.935, 0.1125833025], [0.565, -0.7534421013, 0.565, -0.3262029021], [0.565, 0.3262029021, 0.565, 0.7534421013], [-0.935, 0.1125833025, -0.565, 0.3262029021], [0, 0.6524058042, 0.37, 0.8660254038], [-0.565, -0.7534421013, -0.565, -0.3262029021], [-0.565, 0.3262029021, -0.565, 0.7534421013], [-0.935, -0.1125833025, -0.565, -0.3262029021], [0, -0.6524058042, 0.37, -0.8660254038], [-0.5019872981, -0.7898225017, 0.0831864904, -0.4519722574], [0.3498262115, -0.2980277426, 0.935, 0.0398225017], [-0.5019872981, 0.7898225017, 0.0831864904, 0.4519722574], [0.3498262115, 0.2980277426, 0.935, -0.0398225017], [0.4330127019, -0.8296450034, 0.4330127019, -0.1539445147], [0.4330127019, 0.1539445147, 0.4330127019, 0.8296450034], [-0.935, -0.0398225017, -0.3498262115, 0.2980277426], [-0.0831864904, 0.4519722574, 0.5019872981, 0.7898225017], [-0.4330127019, -0.8296450034, -0.4330127019, -0.1539445147], [-0.4330127019, 0.1539445147, -0.4330127019, 0.8296450034], [-0.935, 0.0398225017, -0.3498262115, -0.2980277426], [-0.0831864904, -0.4519722574, 0.5019872981, -0.7898225017]],
+    p26: [[-0.6737970979, -0.565, -0.3262029021, -0.565], [0.3262029021, -0.565, 0.6737970979, -0.565], [-0.6737970979, 0.565, -0.3262029021, 0.565], [0.3262029021, 0.565, 0.6737970979, 0.565], [0.1524058042, -0.8660254038, 0.3262029021, -0.565], [0.6524058042, 0, 0.8262029021, 0.3010254038], [-0.8262029021, -0.3010254038, -0.6524058042, 0], [-0.3262029021, 0.565, -0.1524058042, 0.8660254038], [0.1524058042, 0.8660254038, 0.3262029021, 0.565], [0.6524058042, 0, 0.8262029021, -0.3010254038], [-0.8262029021, 0.3010254038, -0.6524058042, 0], [-0.3262029021, -0.565, -0.1524058042, -0.8660254038], [-0.75, -0.4330127019, -0.1688848913, -0.4330127019], [0.1688848913, -0.4330127019, 0.75, -0.4330127019], [-0.75, 0.4330127019, -0.1688848913, 0.4330127019], [0.1688848913, 0.4330127019, 0.75, 0.4330127019], [0, -0.8660254038, 0.2905575543, -0.3627649571], [0.4594424457, -0.0702477448, 0.75, 0.4330127019], [-0.75, -0.4330127019, -0.4594424457, 0.0702477448], [-0.2905575543, 0.3627649571, 0, 0.8660254038], [0, 0.8660254038, 0.2905575543, 0.3627649571], [0.4594424457, 0.0702477448, 0.75, -0.4330127019], [-0.75, 0.4330127019, -0.4594424457, -0.0702477448], [-0.2905575543, -0.3627649571, 0, -0.8660254038], [0.1513912937, -0.565, 0.185, -0.5455960044], [0.38, -0.4330127019, 0.4136087063, -0.4136087063], [0.1513912937, 0.565, 0.185, 0.5455960044], [0.38, 0.4330127019, 0.4136087063, 0.4136087063], [0.565, -0.1513912937, 0.565, -0.1125833025], [0.565, 0.1125833025, 0.565, 0.1513912937], [-0.4136087063, 0.4136087063, -0.38, 0.4330127019], [-0.185, 0.5455960044, -0.1513912937, 0.565], [-0.565, -0.1513912937, -0.565, -0.1125833025], [-0.565, 0.1125833025, -0.565, 0.1513912937], [-0.4136087063, -0.4136087063, -0.38, -0.4330127019], [-0.185, -0.5455960044, -0.1513912937, -0.565]],
+    p27: [[-0.3498262115, -0.2980277426, -0.0547137871, -0.2149642176], [0.1588075798, -0.1548656384, 0.4594424457, -0.0702477448], [-0.3498262115, 0.2980277426, -0.0547137871, 0.2149642176], [0.1588075798, 0.1548656384, 0.4594424457, 0.0702477448], [0.0831864904, -0.4519722574, 0.1588075798, -0.1548656384], [0.2135213669, 0.0600985792, 0.2905575543, 0.3627649571], [-0.4330127019, -0.1539445147, -0.2135213669, 0.0600985792], [-0.0547137871, 0.2149642176, 0.1688848913, 0.4330127019], [-0.1688848913, 0.4330127019, 0.0547137871, 0.2149642176], [0.2135213669, 0.0600985792, 0.4330127019, -0.1539445147], [-0.2905575543, 0.3627649571, -0.2135213669, 0.0600985792], [-0.1588075798, -0.1548656384, -0.0831864904, -0.4519722574], [-0.4594424457, 0.0702477448, -0.1588075798, 0.1548656384], [0.0547137871, 0.2149642176, 0.3498262115, 0.2980277426], [-0.4594424457, -0.0702477448, -0.1588075798, -0.1548656384], [0.0547137871, -0.2149642176, 0.3498262115, -0.2980277426], [-0.2905575543, -0.3627649571, -0.2135213669, -0.0600985792], [-0.1588075798, 0.1548656384, -0.0831864904, 0.4519722574], [-0.1688848913, -0.4330127019, 0.0547137871, -0.2149642176], [0.2135213669, -0.0600985792, 0.4330127019, 0.1539445147], [-0.4330127019, 0.1539445147, -0.2135213669, -0.0600985792], [-0.0547137871, -0.2149642176, 0.1688848913, -0.4330127019], [0.0831864904, 0.4519722574, 0.1588075798, 0.1548656384], [0.2135213669, -0.0600985792, 0.2905575543, -0.3627649571]]
+  };
+  (function () {
+    const O = P(0, 0), E = cp(0), W = cp(180), S3 = Math.sqrt(3);
+    const hex = [0, 1, 2, 3, 4, 5].map(k => cp(60 * k)), lados = cadena(hex, true);
+    const linea = (d, c) => cortada(pol(c, d + 90), d, lados);
+    const fam = (dirs, cs) => dirs.flatMap(d => cs.flatMap(c => [linea(d, c), linea(d, -c)]));
+    // Medidas del pack, ajustadas para que las líneas sigan de una pieza a otra: √3/4 pasa por el punto medio de los lados
+    // (allí se cruzan las cintas) y las líneas cortas de las esquinas son la continuación de las de 0,565 de la pieza vecina (0,565 + 0,935 = 1,5).
+    const CB = 0.565, F1a = fam([0, 60, 120], [S3 / 4]), F1b = fam([0, 60, 120], [CB]);
+    const F2a = fam([30, 90, 150], [S3 / 4]), F2b = fam([30, 90, 150], [CB]), F2c = fam([30, 90, 150], [1.5 - CB]);
+    const F3 = fam([15.72, 75.72, 135.72, 44.28, 104.28, 164.28], [0.1921]);
+    const de = L => L.map(t => seg(P(t[0], t[1]), P(t[2], t[3])));
+    const ext = L => L.flatMap(t => [P(t[0], t[1]), P(t[2], t[3])]);
+    L.push({
+      id: 'el-cairo', n: 6, nombre: 'Doce y seis de Al-Rifa’i', lugar: 'Mezquita de Al-Rifa’i', ciudad: 'El Cairo', fecha: 'abril de 2024', pack: '#SMPApr24',
+      div: 6, giro: 60, dificultad: 3, radio: 10, vista: 1.12, vistaRep: 2.1,
+      pieza: 'hexágono', borde: poli(hex, true), rep: { v1: P(1.5, S3 / 2), v2: P(1.5, -S3 / 2) },
+      intro: 'Una roseta de doce pétalos en un hexágono que se repite. Las líneas guía están medidas del pack.',
+      pasos: [
+        { txt: 'Pincha el compás en el centro y traza una circunferencia. Traza un diámetro horizontal.', cons: [circ(O, 1), seg(P(-1.1, 0), P(1.1, 0))], compas: [O], cuadros: [E, W] },
+        { txt: 'Con la misma abertura, pincha en los puntos de la derecha y de la izquierda y traza arcos que pasen por el centro. Une los seis puntos: es el hexágono, la pieza que se repite.', cons: [arco(E, 1, 100, 260), arco(W, 1, -80, 80), ...lados], compas: [E, W], cuadros: hex },
+        { txt: 'Dibuja a lápiz dos estrellas de seis puntas con los lados horizontales, una dentro de otra. Los lados de la pequeña pasan por los puntos medios de los lados del hexágono. (La grande está medida en el pack; Samira Mian la construye con compás en sus pasos 1 a 24.)', cons: [...F1a, ...F1b], cuadros: [30, 90, 150, 210, 270, 330].map(a => pol(S3 / 2, a)) },
+        { txt: 'Dibuja otras dos estrellas de seis puntas, giradas un doceavo de vuelta (con los lados verticales).', cons: [...F2a, ...F2b] },
+        { txt: 'Cerca de cada esquina del hexágono, traza una línea corta perpendicular al radio.', cons: F2c },
+        { txt: 'Dibuja las doce líneas de la roseta del centro: cada una pasa cerca del centro, girada un poco respecto a los radios.', cons: F3 },
+        { libre: true, txt: 'Con el rotulador, dibuja los tramos largos: dos estrellas entrelazadas alrededor de la roseta.', tinta: de(CAIRO.p25), cuadros: ext(CAIRO.p25) },
+        { libre: true, txt: 'Dibuja los tramos que van hacia los lados del hexágono.', tinta: de(CAIRO.p26), cuadros: ext(CAIRO.p26) },
+        { libre: true, txt: 'Por último, dibuja la roseta de doce pétalos del centro.', tinta: de(CAIRO.p27), cuadros: ext(CAIRO.p27) },
+        { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal y repítela: cada hexágono toca a otros seis y las líneas siguen de una pieza a la otra.' },
+        { fin: true, txt: 'El dibujo está terminado.' }]
+    });
+  })();
+
+  // ---------- 7 · «Mystery Maghrebi» (cuatro) ----------
+  // Método de la pieza entera del pack (págs. 15 a 19). Tramos de rotulador: rectas medidas sobre la figura final (paso 28),
+  // todas en direcciones de 22,5° + múltiplos de 45°, con la simetría exacta del cuadrado. Los desplazamientos se ajustaron
+  // (menos de 1 px) para que las líneas sigan exactamente de una pieza a la vecina: A + D = B + C = 2·sen 22,5° y E = 2·cos 22,5° − D.
+  const MAGH = {
+    p22: [[0.4964837358, -1, 0.8525235007, -0.8525235007], [0.4964837358, 1, 0.8525235007, 0.8525235007], [0.8525235007, 0.8525235007, 1, 0.4964837358], [-1, 0.4964837358, -0.8525235007, 0.8525235007], [-0.8525235007, 0.8525235007, -0.4964837358, 1], [-0.8525235007, -0.8525235007, -0.4964837358, -1], [-1, -0.4964837358, -0.8525235007, -0.8525235007], [0.8525235007, -0.8525235007, 1, -0.4964837358], [-0.4964837358, -1, -0.1452258304, -0.8545042117], [-0.4964837358, 1, -0.1452258304, 0.8545042117], [0.8545042117, -0.1452258304, 1, -0.4964837358], [-1, -0.4964837358, -0.8545042117, -0.1452258304], [0.1452258304, 0.8545042117, 0.4964837358, 1], [0.1452258304, -0.8545042117, 0.4964837358, -1], [-1, 0.4964837358, -0.8545042117, 0.1452258304], [0.8545042117, 0.1452258304, 1, 0.4964837358], [0.1475883195, -0.1475883195, 0.8545042117, 0.1452258304], [0.1475883195, 0.1475883195, 0.8545042117, -0.1452258304], [-0.1452258304, 0.8545042117, 0.1475883195, 0.1475883195], [-0.1475883195, 0.1475883195, 0.1452258304, 0.8545042117], [-0.8545042117, -0.1452258304, -0.1475883195, 0.1475883195], [-0.8545042117, 0.1452258304, -0.1475883195, -0.1475883195], [-0.1475883195, -0.1475883195, 0.1452258304, -0.8545042117], [-0.1452258304, -0.8545042117, 0.1475883195, -0.1475883195]],
+    p23: [[-0.9181116046, -1, -0.4589208234, -0.8097969507], [-0.9181116046, 1, -0.4589208234, 0.8097969507], [0.8097969507, -0.4589208234, 1, -0.9181116046], [-1, -0.9181116046, -0.8097969507, -0.4589208234], [0.4589208234, 0.8097969507, 0.9181116046, 1], [0.4589208234, -0.8097969507, 0.9181116046, -1], [-1, 0.9181116046, -0.8097969507, 0.4589208234], [0.8097969507, 0.4589208234, 1, 0.9181116046]],
+    p24: [[0, -0.7943497031, 0.8097969507, -0.4589208234], [0, 0.7943497031, 0.8097969507, 0.4589208234], [0.4589208234, 0.8097969507, 0.7943497031, 0], [-0.7943497031, 0, -0.4589208234, 0.8097969507], [-0.8097969507, 0.4589208234, 0, 0.7943497031], [-0.8097969507, -0.4589208234, 0, -0.7943497031], [-0.7943497031, 0, -0.4589208234, -0.8097969507], [0.4589208234, -0.8097969507, 0.7943497031, 0]],
+    p25: [[0.0822701735, 0, 0.5410001078, 0.1900121603], [0.0822701735, 0, 0.5410001078, -0.1900121603], [-0.1900121603, 0.5410001078, 0, 0.0822701735], [0, 0.0822701735, 0.1900121603, 0.5410001078], [-0.5410001078, -0.1900121603, -0.0822701735, 0], [-0.5410001078, 0.1900121603, -0.0822701735, 0], [0, -0.0822701735, 0.1900121603, -0.5410001078], [-0.1900121603, -0.5410001078, 0, -0.0822701735]],
+    p26: [[0.1900121603, -0.5410001078, 1, -0.2054921592], [0.1900121603, 0.5410001078, 1, 0.2054921592], [0.2054921592, 1, 0.5410001078, 0.1900121603], [-0.5410001078, 0.1900121603, -0.2054921592, 1], [-1, 0.2054921592, -0.1900121603, 0.5410001078], [-1, -0.2054921592, -0.1900121603, -0.5410001078], [-0.5410001078, -0.1900121603, -0.2054921592, -1], [0.2054921592, -1, 0.5410001078, -0.1900121603]]
+  };
+  (function () {
+    const O = P(0, 0), E = cp(0), W = cp(180), N = cp(90), S = cp(270);
+    const sq = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], lados = cadena(sq, true);
+    const s22 = Math.sin(22.5 * R), c22 = Math.cos(22.5 * R);
+    const A = 0.03148, D = 2 * s22 - A, B = 0.19283, C = 2 * s22 - B, EE = 2 * c22 - D;
+    const linea = (d, c) => cortada(pol(c, d + 90), d, lados);
+    const fam = cs => [22.5, 67.5, 112.5, 157.5].flatMap(d => cs.flatMap(c => [linea(d, c), linea(d, -c)]));
+    const de = L => L.map(t => seg(P(t[0], t[1]), P(t[2], t[3])));
+    const ext = L => L.flatMap(t => [P(t[0], t[1]), P(t[2], t[3])]);
+    const h = Math.sqrt(1.6 * 1.6 - 1);
+    L.push({
+      id: 'magrebi', n: 7, nombre: 'Cuatro del Magreb', lugar: 'Magreb (sin ejemplo conocido)', ciudad: 'Libro de Bujará', fecha: 'septiembre de 2026', pack: '2026 09',
+      div: 8, giro: 90, dificultad: 2, radio: 7, vista: 1.36, vistaRep: 2.4,
+      pieza: 'cuadrado', borde: poli(sq, true), rep: { v1: P(2, 0), v2: P(0, 2) },
+      intro: 'Dos estrellas de ocho que se superponen, con estrellas de cuatro entre ellas. Un cuadrado que se repite.',
+      pasos: [
+        { txt: 'Pincha el compás en el centro y traza una circunferencia. Traza un diámetro horizontal.', cons: [circ(O, 1), seg(P(-1.1, 0), P(1.1, 0))], compas: [O], cuadros: [E, W] },
+        { txt: 'Abre el compás más que el radio y, desde los puntos de la derecha y de la izquierda, traza arcos que se crucen arriba y abajo. Une los cruces: es el diámetro vertical.', cons: [marca(E, 1.6, P(0, h), 6), marca(W, 1.6, P(0, h), 6), marca(E, 1.6, P(0, -h), 6), marca(W, 1.6, P(0, -h), 6), seg(P(0, -h), P(0, h))], compas: [E, W], cuadros: [N, S] },
+        { txt: 'Dibuja el cuadrado que rodea la circunferencia: sus lados tocan la circunferencia en los cuatro puntos. Es la pieza que se repite. Traza también sus diagonales.', cons: [...lados, seg(sq[0], sq[2]), seg(sq[1], sq[3])], cuadros: sq },
+        { txt: 'Dibuja a lápiz las ocho líneas que pasan muy cerca del centro y forman la estrella de cuatro del medio. Todas las líneas guía de este patrón van en ocho direcciones (cada 22,5°, sin las horizontales, verticales ni diagonales). (Están medidas en el pack; Samira Mian las construye con compás en sus pasos 1 a 20.)', cons: fam([A]) },
+        { txt: 'Dibuja las ocho líneas siguientes, algo más alejadas del centro.', cons: fam([B]) },
+        { txt: 'Dibuja otras ocho líneas, que cruzan la pieza a media distancia del borde.', cons: fam([C]) },
+        { txt: 'Y otras ocho, cerca de los lados del cuadrado.', cons: fam([D]) },
+        { txt: 'Por último, ocho líneas cortas que cortan las esquinas del cuadrado.', cons: fam([EE]) },
+        { libre: true, txt: 'Con el rotulador, dibuja los cuatro octógonos alargados que rodean el centro.', tinta: de(MAGH.p22), cuadros: ext(MAGH.p22) },
+        { libre: true, txt: 'Dibuja los tramos de las esquinas.', tinta: de(MAGH.p23), cuadros: ext(MAGH.p23) },
+        { libre: true, txt: 'Dibuja los tramos largos que cruzan la pieza.', tinta: de(MAGH.p24), cuadros: ext(MAGH.p24) },
+        { libre: true, txt: 'Dibuja la estrella de cuatro del centro.', tinta: de(MAGH.p25), cuadros: ext(MAGH.p25) },
+        { libre: true, txt: 'Por último, los tramos que faltan junto a los lados.', tinta: de(MAGH.p26), cuadros: ext(MAGH.p26) },
+        { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal y repítela en filas y columnas: las líneas pasan de una pieza a la otra y aparecen las estrellas de ocho entrelazadas.' },
+        { fin: true, txt: 'El dibujo está terminado.' }]
+    });
+  })();
+
+  // ---------- 8 · De Lisboa a Rabat (ocho) ----------
+  // Método de la pieza entera del pack. Tramos de rotulador: rectas medidas sobre la figura final (paso 31), en horizontal,
+  // vertical y a 45°, con la simetría exacta del cuadrado. Para repetirla se usa la pieza «con medio marco» del pack
+  // (paso 33): sin el marco, las líneas pasan de una pieza a otra.
+  const LISB = {
+    p25: [[-1, 0.1668772004, -0.8884089599, 0.1668772004], [-0.7482603959, 0.1668772004, -0.0711349422, 0.1668772004], [0.0711349422, 0.1668772004, 0.7482603959, 0.1668772004], [0.8884089599, 0.1668772004, 1, 0.1668772004], [-1, -0.1668772004, -0.8884089599, -0.1668772004], [-0.7482603959, -0.1668772004, -0.0711349422, -0.1668772004], [0.0711349422, -0.1668772004, 0.7482603959, -0.1668772004], [0.8884089599, -0.1668772004, 1, -0.1668772004], [-0.1668772004, -1, -0.1668772004, -0.8884089599], [-0.1668772004, -0.7482603959, -0.1668772004, -0.0711349422], [-0.1668772004, 0.0711349422, -0.1668772004, 0.7482603959], [-0.1668772004, 0.8884089599, -0.1668772004, 1], [0.1668772004, -1, 0.1668772004, -0.8884089599], [0.1668772004, -0.7482603959, 0.1668772004, -0.0711349422], [0.1668772004, 0.0711349422, 0.1668772004, 0.7482603959], [0.1668772004, 0.8884089599, 0.1668772004, 1]],
+    p26: [[-0.8836121425, -0.6456, -0.1668772004, 0.0711349422], [-0.0711349422, 0.1668772004, 0.6456, 0.8836121425], [-0.8836121425, 0.6456, -0.1668772004, -0.0711349422], [-0.0711349422, -0.1668772004, 0.6456, -0.8836121425], [-0.6456, -0.8836121425, 0.0711349422, -0.1668772004], [0.1668772004, -0.0711349422, 0.8836121425, 0.6456], [-0.6456, 0.8836121425, 0.0711349422, 0.1668772004], [0.1668772004, 0.0711349422, 0.8836121425, -0.6456]],
+    p27: [[-1, 0.6456, -0.8836121425, 0.6456], [-0.7462689881, 0.6456, -0.6456, 0.6456], [0.6456, 0.6456, 0.7462689881, 0.6456], [0.8836121425, 0.6456, 1, 0.6456], [-1, -0.6456, -0.8836121425, -0.6456], [-0.7462689881, -0.6456, -0.6456, -0.6456], [0.6456, -0.6456, 0.7462689881, -0.6456], [0.8836121425, -0.6456, 1, -0.6456], [-0.6456, -1, -0.6456, -0.8836121425], [-0.6456, -0.7462689881, -0.6456, -0.6456], [-0.6456, 0.6456, -0.6456, 0.7462689881], [-0.6456, 0.8836121425, -0.6456, 1], [0.6456, -1, 0.6456, -0.8836121425], [0.6456, -0.7462689881, 0.6456, -0.6456], [0.6456, 0.6456, 0.6456, 0.7462689881], [0.6456, 0.8836121425, 0.6456, 1]],
+    p28: [[-1, 0.3918689881, -0.7462689881, 0.6456], [-0.6456, 0.7462689881, -0.3918689881, 1], [-1, -0.3918689881, -0.7462689881, -0.6456], [-0.6456, -0.7462689881, -0.3918689881, -1], [0.3918689881, -1, 0.6456, -0.7462689881], [0.7462689881, -0.6456, 1, -0.3918689881], [0.3918689881, 1, 0.6456, 0.7462689881], [0.7462689881, 0.6456, 1, 0.3918689881]],
+    p29: [[-0.8183346779, -0.2369514824, -0.7482603959, -0.1668772004], [0.1668772004, 0.7482603959, 0.2369514824, 0.8183346779], [-0.8183346779, 0.2369514824, -0.7482603959, 0.1668772004], [0.1668772004, -0.7482603959, 0.2369514824, -0.8183346779], [-0.2369514824, -0.8183346779, -0.1668772004, -0.7482603959], [0.7482603959, 0.1668772004, 0.8183346779, 0.2369514824], [-0.2369514824, 0.8183346779, -0.1668772004, 0.7482603959], [0.7482603959, -0.1668772004, 0.8183346779, -0.2369514824], [-0.8884089599, 0.1668772004, -0.8183346779, 0.2369514824], [-0.2369514824, 0.8183346779, -0.1668772004, 0.8884089599], [-0.8884089599, -0.1668772004, -0.8183346779, -0.2369514824], [-0.2369514824, -0.8183346779, -0.1668772004, -0.8884089599], [0.1668772004, -0.8884089599, 0.2369514824, -0.8183346779], [0.8183346779, -0.2369514824, 0.8884089599, -0.1668772004], [0.1668772004, 0.8884089599, 0.2369514824, 0.8183346779], [0.8183346779, 0.2369514824, 0.8884089599, 0.1668772004]],
+    p30: [[-0.5069375962, 0.4082, -0.4082, 0.4082], [0.4082, 0.4082, 0.5069375962, 0.4082], [-0.5069375962, -0.4082, -0.4082, -0.4082], [0.4082, -0.4082, 0.5069375962, -0.4082], [-0.4082, -0.5069375962, -0.4082, -0.4082], [-0.4082, 0.4082, -0.4082, 0.5069375962], [0.4082, -0.5069375962, 0.4082, -0.4082], [0.4082, 0.4082, 0.4082, 0.5069375962], [-0.2695375962, 0.6456, -0.0642168045, 0.6456], [0.0642168045, 0.6456, 0.2695375962, 0.6456], [-0.2695375962, -0.6456, -0.0642168045, -0.6456], [0.0642168045, -0.6456, 0.2695375962, -0.6456], [-0.6456, -0.2695375962, -0.6456, -0.0642168045], [-0.6456, 0.0642168045, -0.6456, 0.2695375962], [0.6456, -0.2695375962, 0.6456, -0.0642168045], [0.6456, 0.0642168045, 0.6456, 0.2695375962], [-0.6456, -0.0642168045, -0.5813831955, 0], [0, 0.5813831955, 0.0642168045, 0.6456], [-0.6456, 0.0642168045, -0.5813831955, 0], [0, -0.5813831955, 0.0642168045, -0.6456], [-0.0642168045, -0.6456, 0, -0.5813831955], [0.5813831955, 0, 0.6456, 0.0642168045], [-0.0642168045, 0.6456, 0, 0.5813831955], [0.5813831955, 0, 0.6456, -0.0642168045], [-0.6456, 0.2695375962, -0.5069375962, 0.4082], [-0.4082, 0.5069375962, -0.2695375962, 0.6456], [-0.6456, -0.2695375962, -0.5069375962, -0.4082], [-0.4082, -0.5069375962, -0.2695375962, -0.6456], [0.2695375962, -0.6456, 0.4082, -0.5069375962], [0.5069375962, -0.4082, 0.6456, -0.2695375962], [0.2695375962, 0.6456, 0.4082, 0.5069375962], [0.5069375962, 0.4082, 0.6456, 0.2695375962]]
+  };
+  (function () {
+    const O = P(0, 0), E = cp(0), W = cp(180), N = cp(90), S = cp(270);
+    const sq = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], lados = cadena(sq, true);
+    const linea = (d, c) => cortada(pol(c, d + 90), d, lados);
+    const rec = cs => [0, 90].flatMap(d => cs.flatMap(c => [linea(d, c), linea(d, -c)]));
+    const dia = cs => [45, 135].flatMap(d => cs.flatMap(c => [linea(d, c), linea(d, -c)]));
+    const de = L => L.map(t => seg(P(t[0], t[1]), P(t[2], t[3])));
+    const ext = L => L.flatMap(t => [P(t[0], t[1]), P(t[2], t[3])]);
+    const h = Math.sqrt(1.6 * 1.6 - 1);
+    const pasoT = (n, txt) => ({ libre: true, txt, tinta: de(LISB['p' + n]), cuadros: ext(LISB['p' + n]) });
+    L.push({
+      id: 'lisboa-rabat', n: 8, nombre: 'Ocho de Lisboa a Rabat', lugar: 'Centro Ismaelita y torre de Chellah', ciudad: 'Lisboa y Rabat', fecha: 'noviembre de 2026', pack: '2026 11',
+      div: 8, giro: 90, dificultad: 2, radio: 7, vista: 1.36, vistaRep: 2.4,
+      pieza: 'cuadrado', borde: poli(sq, true), rep: { v1: P(2, 0), v2: P(0, 2) },
+      intro: 'Una roseta de ocho rodeada de flores, que se repite al modo portugués. Un cuadrado que se repite.',
+      pasos: [
+        { txt: 'Pincha el compás en el centro y traza una circunferencia. Traza un diámetro horizontal.', cons: [circ(O, 1), seg(P(-1.1, 0), P(1.1, 0))], compas: [O], cuadros: [E, W] },
+        { txt: 'Abre el compás más que el radio y, desde los puntos de la derecha y de la izquierda, traza arcos que se crucen arriba y abajo. Une los cruces: es el diámetro vertical.', cons: [marca(E, 1.6, P(0, h), 6), marca(W, 1.6, P(0, h), 6), marca(E, 1.6, P(0, -h), 6), marca(W, 1.6, P(0, -h), 6), seg(P(0, -h), P(0, h))], compas: [E, W], cuadros: [N, S] },
+        { txt: 'Dibuja el cuadrado que rodea la circunferencia y sus diagonales. El cuadrado es la pieza que se repite.', cons: [...lados, seg(sq[0], sq[2]), seg(sq[1], sq[3])], cuadros: sq },
+        { txt: 'Dibuja a lápiz tres líneas horizontales y tres verticales a cada lado del centro. (Estas líneas guía están medidas en el pack; Samira Mian las construye con compás.)', cons: rec([(0.6471 - 0.4111) / Math.SQRT2, 0.4082, 0.6456]) },
+        { txt: 'Dibuja las líneas guía a 45°: cinco a cada lado del centro, en las dos direcciones.', cons: dia([0.1683, 0.4111, 0.6471, 0.7462, 0.9842]) },
+        pasoT(25, 'Con el rotulador, dibuja las líneas que salen del centro y forman la estrella de ocho.'),
+        pasoT(26, 'Dibuja los tramos que siguen hacia los lados.'),
+        pasoT(27, 'Dibuja el contorno de la roseta.'),
+        pasoT(28, 'Dibuja las puntas de la roseta.'),
+        pasoT(29, 'Dibuja las flores de los lados.'),
+        pasoT(30, 'Por último, dibuja las flores de las esquinas.'),
+        { rep: true, txt: 'La pieza está terminada. Cálcala en papel vegetal y repítela en filas y columnas: las líneas pasan de una pieza a otra y las flores de los bordes se completan con las de la pieza vecina. (Si la quieres sola, como un panel, Samira Mian le añade un marco por fuera.)' },
         { fin: true, txt: 'El dibujo está terminado.' }]
     });
   })();
