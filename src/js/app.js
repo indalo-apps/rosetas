@@ -241,7 +241,7 @@
     { g: 'Mosaicos', n: 'Terracota', c: [['Crema', '#fbf4ec'], ['Terracota oscura', '#7a3b26'], ['Terracota', '#b8694d'], ['Rosa teja', '#d98e6e'], ['Salmón', '#e8b49a']] },
     { g: 'Mosaicos', n: 'Verde y oro', c: [['Crema', '#f8f3e6'], ['Verde botella', '#0f3b36'], ['Verde agua', '#2f7a6d'], ['Oro', '#d4a83c']] },
     { g: 'Mosaicos', n: 'Verde y melado', c: [['Crema', '#fbf4ec'], ['Verde azulado', '#1f5f5b'], ['Negro', '#161616'], ['Melado', '#c98b2b']] },
-    { g: 'Mosaicos', n: 'Yesería', c: [['Blanco', '#ffffff'], ['Yeso', '#efe4cc'], ['Arena clara', '#e0cfa8'], ['Arena', '#d6c398'], ['Ocre claro', '#cdb88a']] },
+    { g: 'Mosaicos', n: 'Yesería', c: [['Yeso', '#efe4cc'], ['Arena clara', '#e0cfa8'], ['Arena', '#d6c398'], ['Ocre claro', '#cdb88a']] },
     { g: 'Mosaicos', n: 'Grises', c: [['Blanco', '#ffffff'], ['Gris claro', '#e8e8e8'], ['Gris medio', '#9a9a9a'], ['Gris oscuro', '#555555']] },
     ...Object.values(CARTAS).map(k => ({ g: 'Cartas de acuarela', n: k.nombre, carta: true, c: k.colores.map(x => [(x[0] ? x[0] + ' · ' : '') + x[1], x[3].toLowerCase()]) }))];
   const GRUPOS = [...new Set(PALETAS.map(p => p.g))];
@@ -332,7 +332,7 @@
           <div class="sobre"><button class="redondo" id="desh" aria-label="Deshacer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button></div></div>
         <div class="panel">
           <section class="tarj"><h2 style="margin-top:0">Elige un color y toca las piezas</h2>
-            <p class="muted" style="margin:0 0 6px">Cada pieza se pinta a la vez en todas las repeticiones del mosaico.</p>
+            <p class="muted" style="margin:0 0 6px">Cada pieza se pinta a la vez en todas las repeticiones del mosaico. Al elegir una paleta se pinta el mosaico entero con ella; luego puedes cambiar las piezas que quieras.</p>
             <p class="muted" id="col-estado" aria-live="polite" style="margin:0 0 8px"></p>
             <div id="paletas">${GRUPOS.map(g => `<p class="grupo-pal" id="gp-${g.length}">${g === 'Estrellas' ? 'Paletas de Estrellas' : g === 'Mosaicos' ? 'Paletas de Mosaicos' : 'Cartas de acuarela (colores aproximados)'}</p><div class="ops" role="group" aria-labelledby="gp-${g.length}">${PALETAS.map((p, i) => p.g === g ? `<button data-p="${i}">${p.n}</button>` : '').join('')}</div>`).join('')}</div>
             <div class="muestras mt" role="group" aria-label="Colores" id="muestras"></div>
@@ -362,7 +362,26 @@
       const g = caras[i].g; caras.forEach((c, k) => { if (k === i || (igual() && c.g === g)) st.colores[k] = col; });
       guardar(); pintar();
     }
-    $('paletas').onclick = e => { const b = e.target.closest('button'); if (!b) return; pal = st.paleta = +b.dataset.p; col = st.color = PALETAS[pal].c[1][1]; guardar(); muestras(); pintar(); };
+    // Al elegir una paleta (no una carta de acuarela) se pinta el mosaico con ella, como en Mosaicos: cada tipo de pieza un color,
+    // de la más grande a la más pequeña, y procurando que dos tipos de pieza que se tocan no lleven el mismo color.
+    function conPaleta(c) {
+      const k = p => p.x.toFixed(4) + ',' + p.y.toFixed(4), lados = new Map(), area = [], vec = [];
+      caras.forEach(x => { area[x.g] = (area[x.g] || 0) + x.A; vec[x.g] = vec[x.g] || new Set(); x.v.forEach((p, i) => { const q = x.v[(i + 1) % x.v.length], e = [k(p), k(q)].sort().join('|'); (lados.get(e) || lados.set(e, []).get(e)).push(x.g); }); });
+      for (const gs of lados.values()) for (const a of gs) for (const b of gs) if (a !== b) vec[a].add(b);
+      const orden = area.map((A, g) => g).sort((a, b) => area[b] - area[a]), porG = [], usos = c.map(() => 0);
+      for (const g of orden) {
+        const cerca = new Set([...vec[g]].filter(h => porG[h] !== undefined).map(h => porG[h]));
+        let i = c.findIndex((x, j) => !cerca.has(j) && usos[j] === Math.min(...usos.filter((u, m) => !cerca.has(m))));
+        if (i < 0) i = usos.indexOf(Math.min(...usos));
+        porG[g] = i; usos[i]++;
+      }
+      const r = {}; caras.forEach((x, n) => r[n] = c[porG[x.g]]); return r;
+    }
+    $('paletas').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; pal = st.paleta = +b.dataset.p; col = st.color = PALETAS[pal].c[1][1];
+      if (!PALETAS[pal].carta) { deshacer.push(JSON.stringify(st.colores)); st.colores = conPaleta(PALETAS[pal].c.map(x => x[1])); anunciar(`Mosaico pintado con la paleta ${PALETAS[pal].n}. Puedes deshacerlo.`); }
+      guardar(); muestras(); pintar();
+    };
     $('muestras').onclick = e => { const b = e.target.closest('button'); if (!b) return; col = st.color = b.dataset.c; guardar(); muestras(); pintar(); };
     $('lineas').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.lineas = b.dataset.l; guardar(); muestras(); pintar(); };
     dib.addEventListener('click', e => { const p = e.target.closest('.cara'); if (p) { sel = -1; pintarPieza(+p.dataset.i); } });

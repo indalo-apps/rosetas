@@ -4,6 +4,7 @@
   const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   const VERSION=(q('meta[name="app-version"]')||{}).content||'dev';
   const NOVEDADES=[
+    ["1.4",["✨ Al elegir una paleta en Colorear se pinta el mosaico entero con ella, como en Mosaicos (cada tipo de pieza un color, sin repetir color en piezas que se tocan cuando se puede). Se puede deshacer y luego cambiar las piezas que quieras."]],
     ["1.3",["✨ Nueva etapa «Teselar»: ves la pieza repetida por columnas y filas, con la pieza que has dibujado y su reflejo marcados (no solo por el color). En Colorear están ahora también las paletas de Mosaicos y las cartas de acuarela (Van Gogh, Daniel Smith y Cotman)."]],
     ["1.2",["🔷 Tres patrones nuevos de Samira Mian: el de doce y seis de la mezquita de Al-Rifa'i (El Cairo), el «Mystery Maghrebi» de cuatro y el de ocho de Lisboa a Rabat","📏 En estos tres, las líneas guía vienen medidas del pack, en lugar de toda la construcción con compás","✅ Ya están los ocho packs"]],
     ["1.1",["🔷 Dos patrones nuevos de Samira Mian: el de seis de los mausoleos karajánidas de Uzgen (Kirguistán) y el de doce de la ventana del imán Bujari en Samarcanda","🪞 Los dos, como Thatta, se dibujan en un rectángulo que se repite reflejado"]],

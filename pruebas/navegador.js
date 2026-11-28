@@ -49,7 +49,11 @@ async function axe(p, donde) {
         const np = await p.$$eval('#paletas button', x => x.length);
         await p.click(`#paletas button[data-p="${np - 1}"]`); const nm = await p.$$eval('#muestras button', x => x.length);
         if (!(np >= 16 && nm > 30)) fallo(`${id}: faltan paletas (${np}) o la carta de acuarela (${nm} colores)`); else ok++;
-        await p.click('#paletas button[data-p="0"]');
+        // Al elegir una paleta de Mosaicos (Alhambra) se pinta todo el mosaico con sus colores
+        await p.click('#paletas button[data-p="5"]');
+        const pint = await p.evaluate(() => { const l = [...document.querySelectorAll('#dib path.cara')].map(x => x.getAttribute('fill')); return [l.length, l.filter(f => f !== '#fffdf8').length, new Set(l).size]; });
+        if (!(pint[0] > 0 && pint[1] === pint[0] && pint[2] >= 2)) fallo(`${id}: al elegir la paleta Alhambra no se pinta el mosaico (${pint})`); else ok++;
+        await p.click('#paletas button[data-p="0"]'); await p.click('#borrar');
         const antes = await p.getAttribute('#dib path.cara', 'fill');
         await p.evaluate(() => document.querySelector('#dib path.cara').dispatchEvent(new MouseEvent('click', { bubbles: true })));
         const despues = await p.getAttribute('#dib path.cara', 'fill');
