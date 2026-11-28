@@ -45,14 +45,36 @@ async function axe(p, donde) {
         await p.click('[data-ts="c"][data-d="-1"]'); await p.click('[data-ts="r"][data-d="-1"]');
       }
       if (et === 'colorear' && tema === 'light') {
-        // Las paletas de Estrellas, de Mosaicos y las cartas de acuarela
-        const np = await p.$$eval('#paletas button', x => x.length);
-        await p.click(`#paletas button[data-p="${np - 1}"]`); const nm = await p.$$eval('#muestras button', x => x.length);
-        if (!(np >= 16 && nm > 30)) fallo(`${id}: faltan paletas (${np}) o la carta de acuarela (${nm} colores)`); else ok++;
+        // Las paletas de Estrellas y de Mosaicos, cada una con su tira de colores (1.5)
+        const tiras = await p.$$eval('#paletas button', x => x.map(b => b.querySelectorAll('.pal-tira i').length));
+        if (!(tiras.length >= 13 && tiras.every(n => n >= 4))) fallo(`${id}: faltan paletas o su tira de colores (${tiras})`); else ok++;
         // Al elegir una paleta de Mosaicos (Alhambra) se pinta todo el mosaico con sus colores
         await p.click('#paletas button[data-p="5"]');
         const pint = await p.evaluate(() => { const l = [...document.querySelectorAll('#dib path.cara')].map(x => x.getAttribute('fill')); return [l.length, l.filter(f => f !== '#fffdf8').length, new Set(l).size]; });
         if (!(pint[0] > 0 && pint[1] === pint[0] && pint[2] >= 2)) fallo(`${id}: al elegir la paleta Alhambra no se pinta el mosaico (${pint})`); else ok++;
+        if (id === IDS[0] || id === 'samarcanda') {
+          // Carta de acuarela: los colores pasan a sus pinturas, el pincel muestra la carta y sale «Con qué pintar»
+          await p.click('#cartas [data-cv="vg"]');
+          const ca = await p.evaluate(() => { const c = new Set(CARTAS.vg.colores.map(x => x[3].toLowerCase())), l = [...document.querySelectorAll('#dib path.cara')].map(x => x.getAttribute('fill')); return [l.every(f => c.has(f)), document.querySelectorAll('#muestras button').length, document.querySelectorAll('#lista-pint li b').length, document.getElementById('con-que').hidden]; });
+          if (!(ca[0] && ca[1] > 30 && ca[2] >= 2 && !ca[3])) fallo(`${id}: la carta de acuarela no pasa los colores o no da la lista (${ca})`); else ok++;
+          await axe(p, `${id}/colorear con carta (${nombre})`);
+          // Otro color: miniaturas (el tuyo, las paletas y 4 al azar); al elegir una se pinta el mosaico
+          await p.click('#otro'); await p.waitForTimeout(100);
+          const nop = await p.$$eval('#cmp-grid .cmp-op', x => x.length); await axe(p, `${id}/otro color (${nombre})`);
+          await p.click('#cmp-grid .cmp-op[data-i="1"]');
+          const tras = await p.evaluate(() => [...document.querySelectorAll('#dib path.cara')].filter(x => x.getAttribute('fill') !== '#fffdf8').length);
+          await p.click('#cmp-otras'); const nop2 = await p.$$eval('#cmp-grid .cmp-op', x => x.length);
+          await p.click('#cmp-cerrar');
+          if (!(nop >= 18 && nop2 === nop && tras === pint[0] && await p.isHidden('#dlg-comparar'))) fallo(`${id}: «Otro color» no funciona (${nop}/${nop2} opciones, ${tras} pintadas)`); else ok++;
+          await p.click('#cartas [data-cv=""]');
+          // Teclado: la flecha lleva a la pieza de al lado (una copia concreta, marcada con el borde grueso)
+          await p.focus('#dib'); await p.keyboard.press('ArrowRight');
+          const k1 = await p.evaluate(() => { const a = document.querySelector('#dib .cara.aqui'); return a && a.getAttribute('d'); });
+          await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowDown');
+          const k2 = await p.evaluate(() => { const a = document.querySelectorAll('#dib .cara.aqui'); return a.length === 1 && a[0].getAttribute('d'); });
+          if (!(k1 && k2 && k1 !== k2)) fallo(`${id}: las flechas no llevan a la pieza de al lado`); else ok++;
+          await p.locator('#borrar').focus();
+        }
         await p.click('#paletas button[data-p="0"]'); await p.click('#borrar');
         const antes = await p.getAttribute('#dib path.cara', 'fill');
         await p.evaluate(() => document.querySelector('#dib path.cara').dispatchEvent(new MouseEvent('click', { bubbles: true })));

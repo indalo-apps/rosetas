@@ -228,7 +228,7 @@
   let teclas = null; addEventListener('keydown', e => teclas && teclas(e));
 
   // ---------- 2 · Colorear ----------
-  // Paletas: las de Estrellas, las de Mosaicos (con nombre para cada color) y las tres cartas de acuarela de Mosaicos
+  // Paletas: las de Estrellas y las de Mosaicos (con nombre para cada color). Las cartas de acuarela van aparte (1.5), como en Estrellas
   const PALETAS = [
     { g: 'Estrellas', n: 'Azulejo', c: [['Blanco hueso', '#f4eddc'], ['Azul cobalto', '#1f4e9c'], ['Turquesa', '#2a9d8f'], ['Ocre', '#d9a441'], ['Verde', '#3f7d3a'], ['Negro', '#222120']] },
     { g: 'Estrellas', n: 'Tierra', c: [['Marfil', '#f2e8d0'], ['Arena', '#d8b98a'], ['Terracota', '#b85a35'], ['Oliva', '#7a7a3a'], ['Marrón', '#5b3a24'], ['Granate', '#7d2330']] },
@@ -242,8 +242,7 @@
     { g: 'Mosaicos', n: 'Verde y oro', c: [['Crema', '#f8f3e6'], ['Verde botella', '#0f3b36'], ['Verde agua', '#2f7a6d'], ['Oro', '#d4a83c']] },
     { g: 'Mosaicos', n: 'Verde y melado', c: [['Crema', '#fbf4ec'], ['Verde azulado', '#1f5f5b'], ['Negro', '#161616'], ['Melado', '#c98b2b']] },
     { g: 'Mosaicos', n: 'Yesería', c: [['Yeso', '#efe4cc'], ['Arena clara', '#e0cfa8'], ['Arena', '#d6c398'], ['Ocre claro', '#cdb88a']] },
-    { g: 'Mosaicos', n: 'Grises', c: [['Blanco', '#ffffff'], ['Gris claro', '#e8e8e8'], ['Gris medio', '#9a9a9a'], ['Gris oscuro', '#555555']] },
-    ...Object.values(CARTAS).map(k => ({ g: 'Cartas de acuarela', n: k.nombre, carta: true, c: k.colores.map(x => [(x[0] ? x[0] + ' · ' : '') + x[1], x[3].toLowerCase()]) }))];
+    { g: 'Mosaicos', n: 'Grises', c: [['Blanco', '#ffffff'], ['Gris claro', '#e8e8e8'], ['Gris medio', '#9a9a9a'], ['Gris oscuro', '#555555']] }];
   const GRUPOS = [...new Set(PALETAS.map(p => p.g))];
   const LINEAS = { tinta: ['Negras', '#1f1d1a'], blanca: ['Blancas', '#ffffff'], oro: ['Doradas', '#b8902f'] };
   // ---------- 2 · Teselar: la pieza repetida, columnas × filas ----------
@@ -312,35 +311,49 @@
     pintar();
   }
   // El mosaico para colorear: cada pieza se dibuja en todas sus copias (todas llevan el mismo número y se pintan a la vez)
-  function svgColor(pat, cols, lin, sel, h) {
+  function svgColor(pat, cols, lin, sel, h, aqui) {
     h = h || pat.vistaRep;
     const { caras } = CARAS.calcular(pat), L = LINEAS[lin] || LINEAS.tinta, D = CARAS.desplazamientos(pat, h * 1.5 + 1.5);
     let o = `<rect x="${f(-h)}" y="${f(-h)}" width="${f(2 * h)}" height="${f(2 * h)}" fill="none"/>`;
     for (const d of D) caras.forEach((c, i) => {
       if (!cajaVe([c.caja[0] + d.x, c.caja[1] + d.x, c.caja[2] + d.y, c.caja[3] + d.y], h)) return;
-      o += `<path class="cara${i === sel ? ' sel' : ''}" data-i="${i}" d="M${c.v.map(p => f(p.x + d.x) + ' ' + f(-(p.y + d.y))).join('L')}Z" fill="${cols[i] || '#fffdf8'}"/>`;
+      o += `<path class="cara${i === sel ? (aqui && Math.abs(aqui.x - d.x) < 1e-6 && Math.abs(aqui.y - d.y) < 1e-6 ? ' sel aqui' : ' sel') : ''}" data-i="${i}" d="M${c.v.map(p => f(p.x + d.x) + ' ' + f(-(p.y + d.y))).join('L')}Z" fill="${cols[i] || '#fffdf8'}"/>`;
     });
     return o + `<g style="--d-tinta:${L[1]}">${mosaico(pat, h)}</g>`;
   }
   function colorear(pat) {
     const st = PP(pat.id), { caras } = CARAS.calcular(pat);
-    st.colores = st.colores || {}; let pal = PALETAS[st.paleta] ? st.paleta : 0, col = st.color || PALETAS[pal].c[1][1], sel = -1, deshacer = [];
+    st.colores = st.colores || {}; let pal = PALETAS[st.paleta] ? st.paleta : 0, sel = -1, aqui = null, deshacer = [];
+    const carta = () => (CARTAS[EST.carta] ? EST.carta : '');
+    const aPintura = h => { const r = ACUARELA.pintura(carta(), h); return r ? r[0][3] : h; };
+    // Colores del pincel: los de la paleta o, con una marca elegida, toda su carta de claro a oscuro
+    const pincel = () => carta() ? ACUARELA.ordenada(carta()).map(c => [ACUARELA.nombre(c), c[3].toLowerCase()]) : PALETAS[pal].c;
+    let col = st.color || PALETAS[pal].c[1][1];
     const igual = () => st.igual !== false;
+    const tira = c => `<span class="pal-tira" aria-hidden="true">${c.map(x => `<i style="background:${x[1]}"></i>`).join('')}</span>`;
     $('etapa').innerHTML = `
       <div class="cz">
-        <div class="lienzo fijo" id="lz"><svg class="dib" id="dib" viewBox="${vb(pat.vistaRep)}" role="application" tabindex="0" aria-label="Mosaico para colorear: ${caras.length} piezas distintas, que se repiten. Toca una pieza para pintarla con el color elegido; se pinta en todas sus copias. Con el teclado, flechas para elegir pieza e Intro para pintarla." aria-describedby="col-estado"></svg>
+        <div class="lienzo fijo" id="lz"><svg class="dib" id="dib" viewBox="${vb(pat.vistaRep)}" role="application" tabindex="0" aria-label="Mosaico para colorear: ${caras.length} piezas distintas, que se repiten. Toca una pieza para pintarla con el color elegido; se pinta en todas sus copias. Con el teclado, flechas para ir a la pieza de al lado e Intro para pintarla." aria-describedby="col-estado"></svg>
           <div class="sobre"><button class="redondo" id="desh" aria-label="Deshacer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button></div></div>
         <div class="panel">
-          <section class="tarj"><h2 style="margin-top:0">Elige un color y toca las piezas</h2>
-            <p class="muted" style="margin:0 0 6px">Cada pieza se pinta a la vez en todas las repeticiones del mosaico. Al elegir una paleta se pinta el mosaico entero con ella; luego puedes cambiar las piezas que quieras.</p>
+          <section class="tarj"><h2 style="margin-top:0">Paletas</h2>
+            <p class="muted" style="margin:0 0 6px">Toca una paleta y se pinta el mosaico entero: el primer color de la tira va a las piezas más grandes. Luego puedes cambiar las piezas que quieras.</p>
+            <div id="paletas">${GRUPOS.map((g, k) => `<p class="grupo-pal" id="gp-${k}">Paletas de ${g}</p><div class="paletas" role="group" aria-labelledby="gp-${k}">${PALETAS.map((p, i) => p.g === g ? `<button data-p="${i}"><span class="pal-n">${p.n}</span>${tira(p.c)}</button>` : '').join('')}</div>`).join('')}</div>
+            <div class="ops mt"><button id="otro">🎨 Otro color</button><button id="borrar">Borrar colores</button></div>
+          </section>
+          <section class="tarj"><h3 style="margin-top:0">Retocar pieza a pieza</h3>
             <p class="muted" id="col-estado" aria-live="polite" style="margin:0 0 8px"></p>
-            <div id="paletas">${GRUPOS.map(g => `<p class="grupo-pal" id="gp-${g.length}">${g === 'Estrellas' ? 'Paletas de Estrellas' : g === 'Mosaicos' ? 'Paletas de Mosaicos' : 'Cartas de acuarela (colores aproximados)'}</p><div class="ops" role="group" aria-labelledby="gp-${g.length}">${PALETAS.map((p, i) => p.g === g ? `<button data-p="${i}">${p.n}</button>` : '').join('')}</div>`).join('')}</div>
-            <div class="muestras mt" role="group" aria-label="Colores" id="muestras"></div>
+            <div class="muestras" role="group" aria-label="Colores del pincel" id="muestras"></div>
             <label class="fila mt"><input type="checkbox" id="igual"> Pintar a la vez todas las piezas iguales</label>
           </section>
+          <section class="tarj"><h3 style="margin-top:0" id="h-carta">Carta de acuarela</h3>
+            <div class="ops" role="group" aria-labelledby="h-carta" id="cartas"><button data-cv="">Ninguna</button>${Object.entries(CARTAS).map(([k, v]) => `<button data-cv="${k}">${v.nombre}${k === 'wn' ? ' (W&amp;N)' : ''}</button>`).join('')}</div>
+            <p class="muted mt" style="margin-bottom:0">Elige la marca con la que vas a pintar: los colores del mosaico pasan a sus pinturas, con el nombre y la referencia de cada una, y el pincel muestra su carta. En pantalla los colores son aproximados.</p>
+            <div id="con-que" hidden><h4 class="mt" style="margin-bottom:4px">Con qué pintar</h4><p class="muted" id="carta-marca" style="margin:0 0 6px"></p><ul class="pinturas" id="lista-pint"></ul>
+              <div class="ops"><button id="compra">🛒 Lista de la compra</button></div></div>
+          </section>
           <section class="tarj"><h3 style="margin-top:0">Más opciones</h3>
-            <div class="ops"><button id="probar">🎲 Probar colores</button><button id="borrar">Borrar colores</button></div>
-            <p class="mt" style="margin-bottom:4px">Líneas</p><div class="ops" role="group" aria-label="Color de las líneas" id="lineas">${Object.entries(LINEAS).map(([k, v]) => `<button data-l="${k}">${v[0]}</button>`).join('')}</div>
+            <p style="margin:0 0 4px">Líneas</p><div class="ops" role="group" aria-label="Color de las líneas" id="lineas">${Object.entries(LINEAS).map(([k, v]) => `<button data-l="${k}">${v[0]}</button>`).join('')}</div>
             <div class="ops mt"><button id="bajar">⬇️ Guardar imagen</button><button class="prim" id="a-papel">Siguiente: en papel ›</button></div>
             <p class="msg" id="col-msg" role="status" aria-live="polite"></p>
           </section>
@@ -348,22 +361,46 @@
       </div>`;
     const dib = $('dib'); fijar($('lz'));
     $('igual').checked = igual(); $('igual').onchange = e => { st.igual = e.target.checked; guardar(); };
-    const nombreDe = hex => { for (const p of [PALETAS[pal], ...PALETAS]) for (const [n, h] of p.c) if (h === hex) return n; return 'color'; };
-    function muestras() {
-      $('paletas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === pal));
-      $('muestras').classList.toggle('carta', !!PALETAS[pal].carta);
-      $('muestras').setAttribute('aria-label', 'Colores de ' + PALETAS[pal].n);
-      $('muestras').innerHTML = PALETAS[pal].c.map(([n, h]) => `<button data-c="${h}" aria-pressed="${h === col}"><i style="background:${h}"></i>${n}</button>`).join('');
-      $('lineas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === (st.lineas || 'tinta')));
+    const nombreDe = hex => {
+      const r = ACUARELA.pintura(carta(), hex); if (r) return (r[1] ? '' : '≈ ') + ACUARELA.nombre(r[0]);
+      for (const p of [PALETAS[pal], ...PALETAS]) for (const [n, h] of p.c) if (h === hex) return n; return 'color';
+    };
+    // Pinturas que usa el coloreado: [pintura, exacta, piezas distintas]
+    function lista() {
+      const M = new Map();
+      for (const h of Object.values(st.colores)) { const r = ACUARELA.pintura(carta(), h); if (!r) continue; const e = M.get(r[0][3]) || { c: r[0], exacta: true, n: 0 }; e.n++; if (!r[1]) e.exacta = false; M.set(r[0][3], e); }
+      return [...M.values()].sort((a, b) => b.n - a.n);
     }
-    function pintar() { dib.innerHTML = svgColor(pat, st.colores, st.lineas, sel); const n = Object.keys(st.colores).length; $('col-estado').textContent = `Color: ${nombreDe(col)}. ${n ? `Pintadas ${n} de ${caras.length} piezas.` : 'Aún no has pintado ninguna pieza.'}`; $('desh').disabled = !deshacer.length; }
+    function muestras() {
+      $('paletas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === pal && Object.keys(st.colores).length > 0));
+      const P = pincel(); if (!P.some(x => x[1] === col)) col = st.color = P[Math.min(1, P.length - 1)][1];
+      const caja = $('muestras'), sc = caja.scrollTop;
+      caja.classList.toggle('carta', !!carta());
+      caja.setAttribute('aria-label', carta() ? 'Colores de la carta ' + CARTAS[carta()].nombre : 'Colores de ' + PALETAS[pal].n);
+      caja.innerHTML = P.map(([n, h]) => `<button data-c="${h}" aria-pressed="${h === col}"><i style="background:${h}"></i>${esc(n)}</button>`).join('');
+      caja.scrollTop = sc;
+      $('lineas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === (st.lineas || 'tinta')));
+      $('cartas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === carta()));
+    }
+    function pintar() {
+      dib.innerHTML = svgColor(pat, st.colores, st.lineas, sel, 0, aqui); const n = Object.keys(st.colores).length;
+      $('col-estado').textContent = `Pincel: ${nombreDe(col)}. ${n ? `Pintadas ${n} de ${caras.length} piezas.` : 'Aún no has pintado ninguna pieza.'}`; $('desh').disabled = !deshacer.length;
+      $('con-que').hidden = !carta();
+      if (carta()) {
+        const K = CARTAS[carta()], L = lista();
+        $('carta-marca').textContent = `${K.marca === K.nombre ? K.nombre : K.nombre + ' (' + K.marca + ')'} · ${K.colores.length} colores. ≈ quiere decir que es la pintura más parecida.`;
+        $('lista-pint').innerHTML = L.length ? L.map(e => `<li><i style="background:${e.c[3]}" aria-hidden="true"></i><span>${e.exacta ? '' : '≈ '}<b>${esc(ACUARELA.nombre(e.c))}</b> · ${e.n} ${e.n === 1 ? 'pieza' : 'piezas'}</span></li>`).join('') : '<li class="muted">Pinta el mosaico y aquí saldrán las pinturas que usas.</li>';
+        $('compra').disabled = !L.length;
+      }
+    }
+    const recordar = () => { deshacer.push(JSON.stringify(st.colores)); if (deshacer.length > 40) deshacer.shift(); };
     function pintarPieza(i) {
-      deshacer.push(JSON.stringify(st.colores)); if (deshacer.length > 40) deshacer.shift();
+      recordar();
       const g = caras[i].g; caras.forEach((c, k) => { if (k === i || (igual() && c.g === g)) st.colores[k] = col; });
       guardar(); pintar();
     }
-    // Al elegir una paleta (no una carta de acuarela) se pinta el mosaico con ella, como en Mosaicos: cada tipo de pieza un color,
-    // de la más grande a la más pequeña, y procurando que dos tipos de pieza que se tocan no lleven el mismo color.
+    // Una paleta pinta el mosaico entero, como en Mosaicos: cada tipo de pieza un color, de la más grande a la más pequeña,
+    // y procurando que dos tipos de pieza que se tocan no lleven el mismo color.
     function conPaleta(c) {
       const k = p => p.x.toFixed(4) + ',' + p.y.toFixed(4), lados = new Map(), area = [], vec = [];
       caras.forEach(x => { area[x.g] = (area[x.g] || 0) + x.A; vec[x.g] = vec[x.g] || new Set(); x.v.forEach((p, i) => { const q = x.v[(i + 1) % x.v.length], e = [k(p), k(q)].sort().join('|'); (lados.get(e) || lados.set(e, []).get(e)).push(x.g); }); });
@@ -375,31 +412,81 @@
         if (i < 0) i = usos.indexOf(Math.min(...usos));
         porG[g] = i; usos[i]++;
       }
-      const r = {}; caras.forEach((x, n) => r[n] = c[porG[x.g]]); return r;
+      const r = {}; caras.forEach((x, n) => r[n] = aPintura(c[porG[x.g]])); return r;
+    }
+    // Combinación al azar: pocos colores de la paleta repartidos por tipos de pieza; así aparecen figuras nuevas
+    function alAzar() {
+      const P = [...new Set(PALETAS[pal].c.map(x => x[1]))], ng = CARAS.calcular(pat).ngrupos, n = Math.min(P.length, 2 + Math.floor(Math.random() * 3));
+      const el = P.sort(() => Math.random() - .5).slice(0, n), porG = []; for (let g = 0; g < ng; g++) porG[g] = el[Math.floor(Math.random() * n)];
+      if (ng >= 2 && new Set(porG).size < 2) porG[0] = el.find(x => x !== porG[1]) || porG[0];
+      const r = {}; caras.forEach((x, k) => r[k] = aPintura(porG[x.g])); return r;
     }
     $('paletas').onclick = e => {
-      const b = e.target.closest('button'); if (!b) return; pal = st.paleta = +b.dataset.p; col = st.color = PALETAS[pal].c[1][1];
-      if (!PALETAS[pal].carta) { deshacer.push(JSON.stringify(st.colores)); st.colores = conPaleta(PALETAS[pal].c.map(x => x[1])); anunciar(`Mosaico pintado con la paleta ${PALETAS[pal].n}. Puedes deshacerlo.`); }
+      const b = e.target.closest('button'); if (!b) return; pal = st.paleta = +b.dataset.p;
+      recordar(); st.colores = conPaleta(PALETAS[pal].c.map(x => x[1])); col = st.color = aPintura(PALETAS[pal].c[1][1]);
+      anunciar(`Mosaico pintado con la paleta ${PALETAS[pal].n}. Puedes deshacerlo.`);
       guardar(); muestras(); pintar();
     };
     $('muestras').onclick = e => { const b = e.target.closest('button'); if (!b) return; col = st.color = b.dataset.c; guardar(); muestras(); pintar(); };
     $('lineas').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.lineas = b.dataset.l; guardar(); muestras(); pintar(); };
-    dib.addEventListener('click', e => { const p = e.target.closest('.cara'); if (p) { sel = -1; pintarPieza(+p.dataset.i); } });
-    dib.addEventListener('keydown', e => {
-      if (/^Arrow/.test(e.key)) { e.preventDefault(); sel = sel < 0 ? 0 : (sel + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + caras.length) % caras.length; pintar(); anunciar(`Pieza ${sel + 1} de ${caras.length}${st.colores[sel] ? ', pintada de ' + nombreDe(st.colores[sel]) : ', sin pintar'}`); }
-      else if ((e.key === 'Enter' || e.key === ' ') && sel >= 0) { e.preventDefault(); pintarPieza(sel); anunciar(`Pieza ${sel + 1} pintada de ${nombreDe(col)}`); }
-    });
-    dib.addEventListener('blur', () => { if (sel >= 0) { sel = -1; pintar(); } });
-    $('desh').onclick = () => { if (!deshacer.length) return; st.colores = JSON.parse(deshacer.pop()); guardar(); pintar(); };
-    $('borrar').onclick = () => { deshacer.push(JSON.stringify(st.colores)); st.colores = {}; guardar(); pintar(); };
-    $('probar').onclick = () => {
-      deshacer.push(JSON.stringify(st.colores));
-      // Con una carta de acuarela se toman unos pocos colores al azar, para que el resultado no sea un arcoíris
-      let c = PALETAS[pal].c.map(x => x[1]).sort(() => Math.random() - .5); if (PALETAS[pal].carta) c = c.slice(0, 6);
-      const n = CARAS.calcular(pat).ngrupos, porG = [];
-      for (let g = 0; g < n; g++) porG[g] = c[g % c.length];
-      st.colores = {}; caras.forEach((x, k) => st.colores[k] = porG[x.g]); guardar(); pintar();
+    $('cartas').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; EST.carta = b.dataset.cv;
+      if (carta()) { recordar(); for (const k in st.colores) st.colores[k] = aPintura(st.colores[k]); col = st.color = aPintura(col); anunciar(`Colores pasados a la carta ${CARTAS[carta()].nombre}.`); }
+      guardar(); muestras(); pintar();
     };
+    // Lista de la compra: se comparte (móvil) o se copia, con casillas para ir marcando
+    $('compra').onclick = async () => {
+      const K = CARTAS[carta()], L = lista();
+      const t = `🛒 Lista de la compra · Rosetas\n${pat.nombre}\n${K.marca === K.nombre ? K.nombre : K.nombre + ' (' + K.marca + ')'} · acuarela · ${L.length} ${L.length === 1 ? 'tubo' : 'tubos'}\n\n` +
+        L.map(e => `☐ ${ACUARELA.nombre(e.c)}${e.exacta ? '' : ' (≈)'} — ${e.n} ${e.n === 1 ? 'pieza' : 'piezas'}`).join('\n') + '\n\nColores aproximados · indalo-apps.github.io/rosetas';
+      if (TACTIL && navigator.share) { try { await navigator.share({ title: 'Lista de la compra', text: t }); $('col-msg').textContent = 'Listo.'; return; } catch (err) { if (err.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(t); $('col-msg').textContent = 'Lista copiada: pégala en una nota o un mensaje.'; } catch (err) { $('col-msg').textContent = 'No se ha podido copiar la lista.'; }
+    };
+    // ---- Otro color: el mismo mosaico pintado de varias maneras, para comparar y elegir ----
+    let OPC = [];
+    const mini = cols => `<svg viewBox="${vb(pat.vistaRep * 0.7)}" aria-hidden="true" focusable="false">${svgColor(pat, cols, st.lineas, -1, pat.vistaRep * 0.7)}</svg>`;
+    function opciones(nuevas) {
+      if (!nuevas || !OPC.length) OPC = [{ n: 'El tuyo', cols: { ...st.colores } }, ...PALETAS.map(p => ({ n: p.n, cols: conPaleta(p.c.map(x => x[1])) }))];
+      OPC = OPC.filter(o => !o.azar); for (let i = 1; i <= 4; i++) OPC.push({ n: 'Combinación ' + i, cols: alAzar(), azar: true });
+      $('cmp-grid').innerHTML = OPC.map((o, i) => `<button class="cmp-op" data-i="${i}" aria-pressed="${i === 0}">${mini(o.cols)}<small>${o.n}</small></button>`).join('');
+    }
+    $('otro').onclick = () => { $('cmp-sub').textContent = `Las combinaciones al azar usan los colores de la paleta ${PALETAS[pal].n}${carta() ? ', pasados a la carta ' + CARTAS[carta()].nombre : ''}.`; opciones(false); abrirDlg('dlg-comparar'); };
+    $('cmp-otras').onclick = () => opciones(true);
+    $('cmp-x').onclick = $('cmp-cerrar').onclick = () => cerrarDlg('dlg-comparar');
+    $('cmp-grid').onclick = e => {
+      const b = e.target.closest('.cmp-op'); if (!b) return; const o = OPC[+b.dataset.i];
+      recordar(); st.colores = { ...o.cols }; guardar(); muestras(); pintar();
+      $('cmp-grid').querySelectorAll('.cmp-op').forEach(x => x.setAttribute('aria-pressed', x === b));
+      anunciar(`Elegido: ${o.n}.`);
+    };
+    // ---- Teclado: las flechas llevan a la pieza de al lado en esa dirección (también la de la pieza vecina) ----
+    const centro = c => GEO.P(c.v.reduce((s, p) => s + p.x, 0) / c.v.length, c.v.reduce((s, p) => s + p.y, 0) / c.v.length);
+    const CEN = caras.map(centro), DV = CARAS.desplazamientos(pat, pat.vistaRep * 1.5 + 1.5), H = pat.vistaRep;
+    function vecina(dx, dy) {
+      // en pantalla la y va hacia abajo: con «abajo» se busca una y menor
+      const yo = GEO.add(CEN[sel], aqui); let mejor = null, d0 = 1e9;
+      for (const d of DV) CEN.forEach((c, i) => {
+        const x = c.x + d.x, y = c.y + d.y; if (Math.abs(x) > H || Math.abs(y) > H || (i === sel && Math.abs(d.x - aqui.x) < 1e-6 && Math.abs(d.y - aqui.y) < 1e-6)) return;
+        const ex = x - yo.x, ey = -(y - yo.y), a = ex * dx + ey * dy; if (a <= 1e-6) return;
+        const lat = Math.abs(ex * dy - ey * dx); if (lat > a * 1.2) return;
+        const s = a + 2 * lat; if (s < d0) { d0 = s; mejor = [i, d]; }
+      });
+      return mejor;
+    }
+    function elegirCentro() { let m = 1e9; for (const d of DV) CEN.forEach((c, i) => { const r = Math.hypot(c.x + d.x, c.y + d.y); if (r < m) { m = r; sel = i; aqui = d; } }); }
+    const decir = () => anunciar(`Pieza ${sel + 1} de ${caras.length}${st.colores[sel] ? ', pintada de ' + nombreDe(st.colores[sel]) : ', sin pintar'}`);
+    dib.addEventListener('click', e => { const p = e.target.closest('.cara'); if (p) { sel = -1; aqui = null; pintarPieza(+p.dataset.i); } });
+    dib.addEventListener('keydown', e => {
+      const dir = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+      if (dir) {
+        e.preventDefault();
+        if (sel < 0) elegirCentro(); else { const v = vecina(...dir); if (!v) { anunciar('No hay más piezas en esa dirección.'); return; } [sel, aqui] = v; }
+        pintar(); decir();
+      } else if ((e.key === 'Enter' || e.key === ' ') && sel >= 0) { e.preventDefault(); pintarPieza(sel); anunciar(`Pieza ${sel + 1} pintada de ${nombreDe(col)}`); }
+    });
+    dib.addEventListener('blur', () => { if (sel >= 0) { sel = -1; aqui = null; pintar(); } });
+    $('desh').onclick = () => { if (!deshacer.length) return; st.colores = JSON.parse(deshacer.pop()); guardar(); muestras(); pintar(); };
+    $('borrar').onclick = () => { recordar(); st.colores = {}; guardar(); muestras(); pintar(); };
     $('bajar').onclick = async () => {
       $('col-msg').textContent = 'Preparando la imagen…';
       try { const b = await imagen(svgColor(pat, st.colores, st.lineas, -1, pat.vistaRep), pat.vistaRep); $('col-msg').textContent = await entregar(b, `mosaico-${pat.id}.png`); } catch (e) { $('col-msg').textContent = 'No se ha podido crear la imagen.'; }
