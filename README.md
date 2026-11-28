@@ -16,7 +16,7 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
 | 5 | Doce del imán Bujari (Samarcanda) | #SMPJan24 (enero de 2024) | rectángulo, repetido reflejado | 29 |
 | 6 | Doce y seis de Al-Rifa'i (El Cairo) | #SMPApr24 (abril de 2024) | hexágono | 11 |
 | 7 | Cuatro del Magreb («Mystery Maghrebi») | septiembre de 2026 | cuadrado | 15 |
-| 8 | Ocho de Lisboa a Rabat | noviembre de 2026 | cuadrado | 13 |
+| 8 | Ocho de Lisboa a Rabat | noviembre de 2026 | cuadrado | 30 |
 
 ## Cómo está hecha
 
@@ -26,7 +26,8 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
   - Thatta: la construcción, a mano; los tramos de rotulador (`THATTA`), sacados de las figuras del pack con un detector (tramos azules entre cruces exactos), simetrizados con el giro de media vuelta y repartidos por los pasos 23 a 28 del pack.
   - Karakhanid (`KARA`): detector de rectas (todas las rectas en direcciones múltiplos de 30° que pasan por puntos de la construcción, midiendo dónde van en azul), extremos ajustados a cruces exactos y simetrizados con la media vuelta.
   - Samarcanda (`SAMA`): grafo del esqueleto de la figura final (cruces y tramos rectos), vértices ajustados a cruces exactos de la construcción cuando caen a menos de 1,6 px y, si no, al punto que mejor casa con sus líneas. Las estrellas de seis giradas no tienen gemelo al girar media vuelta (el patrón es DSSDSS), así que no se simetriza.
-  - El Cairo (`CAIRO`), el Magreb (`MAGH`) y Lisboa a Rabat (`LISB`): rectas medidas sobre la figura final limpia del pack (histograma por dirección), hechas exactamente simétricas (seis o cuatro giros y espejos), tramos trazados sobre ellas y limpiados en el mosaico (ninguna línea suelta). Los desplazamientos se ajustaron menos de un píxel para que las líneas sigan exactamente de una pieza a la vecina o se crucen en un punto (en El Cairo, √3/4 por los puntos medios de los lados; en el Magreb, A + D = B + C = 2·sen 22,5°). La app da estas líneas guía medidas en lugar de toda la construcción con compás del pack.
+  - Lisboa a Rabat (`LISB`, desde la 1.6): construcción B del pack con compás (pasos 1 a 23, en 22 pasos de la app; radio 1, s = 1/√2, r = s − ½, pieza de medio lado T = s + r/√2). Los tramos de rotulador (pasos 25 a 30 del pack) se midieron en la figura y se ajustaron al cruce exacto de la construcción más cercano (a menos del 2 % del lado); todos van por líneas de lápiz.
+  - El Cairo (`CAIRO`) y el Magreb (`MAGH`): rectas medidas sobre la figura final limpia del pack (histograma por dirección), hechas exactamente simétricas (seis o cuatro giros y espejos), tramos trazados sobre ellas y limpiados en el mosaico (ninguna línea suelta). Los desplazamientos se ajustaron menos de un píxel para que las líneas sigan exactamente de una pieza a la vecina o se crucen en un punto (en El Cairo, √3/4 por los puntos medios de los lados; en el Magreb, A + D = B + C = 2·sen 22,5°). La app da estas líneas guía medidas en lugar de toda la construcción con compás del pack.
   - Herramientas de detección (fuera del repositorio): esqueleto de la tinta, grafo de cruces, ajuste a cruces exactos y reparto por pasos según en qué figura del pack aparece cada tramo.
 - `src/js/caras.js`: el mosaico (la pieza y sus copias, repetidas) y las piezas para colorear: grafo plano de las líneas de la pieza y de sus vecinas; de cada figura se guarda una sola copia (la que tiene el centro en la pieza de referencia), así una figura que pasa de una pieza a otra se pinta entera.
 - `src/js/pdf.js`: PDF vectorial de una página, sin librerías.
