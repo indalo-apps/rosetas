@@ -10,7 +10,7 @@ const enRecta = ([a, b], p, tol = 1e-6) => { const d = G.sub(b, a); return Math.
 const enCirc = (c, p) => Math.abs(G.dist(c.c, p) - c.r) < 1e-6;
 const enArco = (k, p) => { if (Math.abs(G.dist(k.c, p) - k.r) > 1e-6) return false; let a = Math.atan2(p.y - k.c.y, p.x - k.c.x) / G.R; while (a < k.a1 - 1e-6) a += 360; return a <= k.a2 + 1e-6; };
 // Número de pasos de cada pack (sin la portada) y lo que se ha juntado en la app
-const PASOS = { malaga: 12, 'alhambra-barca': 22, thatta: 25, karakhanid: 16, samarcanda: 29, 'el-cairo': 11, magrebi: 15, 'lisboa-rabat': 30 };
+const PASOS = { malaga: 12, 'alhambra-barca': 22, thatta: 25, karakhanid: 16, samarcanda: 29, 'el-cairo': 30, magrebi: 28, 'lisboa-rabat': 30 };
 comprobar(PAT.length >= 3, 'Faltan patrones');
 for (const pat of PAT) {
   const n = pat.id;
