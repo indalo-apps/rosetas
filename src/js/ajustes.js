@@ -4,6 +4,7 @@
   const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   const VERSION=(q('meta[name="app-version"]')||{}).content||'dev';
   const NOVEDADES=[
+    ["1.12",["🔄 Girar el mosaico: en Teselar y en «En papel» (de 15° en 15°, un cuarto de vuelta o recto). El mismo giro sale en Colorear, en la imagen y en la plantilla del mosaico; con el teclado, las flechas siguen yendo a la pieza de al lado en la pantalla"]],
     ["1.11",["🧩 Teselar › Módulo, en todos los patrones: la pieza del pack, el bloque que se repite sin girarlo ni darle la vuelta (la pieza y su reflejo, o en el Magreb el cuadrado en punta, media pieza) y el módulo mínimo (en Shah Jahan y Karakhanid media pieza; en los demás un triángulo), con sus copias reflejadas rayadas"]],
     ["1.10",["✂️ Teselar en rombo: elige rosetas en rombo y el mosaico sale recortado por el contorno de sus figuras, como en los cuadros; Colorear y la imagen salen también así."]],
     ["1.9",["🔆 Trazar: «Mantener la pantalla encendida mientras trazo», como en Estrellas","🧩 En papel: si tu papel no cabe en un A4, la plantilla (también la del mosaico) se puede imprimir en hojas A4 para pegar","🔍 Zoom en Trazar, Teselar y Colorear: con dos dedos, con Ctrl y la rueda o con los botones + y −","🎨 Colorear con el kit de dibujo común con Estrellas: las diez paletas históricas (con su consejo), volver a tocar una paleta cambia sus colores de sitio, «Otra combinación» y consejos para elegir los colores"]],

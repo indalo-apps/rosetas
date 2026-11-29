@@ -20,6 +20,8 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
 
 **Teselar › Módulo** (desde la 1.11), en todos los patrones: la pieza del pack; el **bloque**, lo más pequeño que se repite solo desplazándolo (la pieza y su reflejo en Shah Jahan, Karakhanid y Samarcanda; en el Magreb, el cuadrado en punta, media pieza, porque el dibujo se repite también en diagonal); y el **módulo mínimo**, que con sus copias giradas y reflejadas forma la pieza: un sexto del hexágono en Málaga, un octavo del cuadrado en la Alhambra y Lisboa, un doceavo en El Cairo, un dieciseisavo en el Magreb y media pieza en Shah Jahan y Karakhanid. Samarcanda no tiene simetrías dentro de la pieza: la pieza ya es su módulo mínimo. Las simetrías están en `src/js/modulos.js` y las pruebas comprueban que las copias llenan la pieza sin huecos ni solapes y que el dibujo no cambia con ninguna.
 
+**Girar el mosaico** (desde la 1.12): en Teselar y en «En papel», de 15° en 15°, un cuarto de vuelta o recto. El giro se guarda por patrón y sale igual en Teselar, Colorear (también la imagen y las miniaturas) y la plantilla del mosaico; con el teclado, las flechas de Colorear van a la pieza de al lado en la pantalla.
+
 ## Cómo está hecha
 
 - `src/dibujo/` (desde la 1.9): el **kit de dibujo**, común con Estrellas: geometría (`GEO`), cartas de acuarela, PDF (también en hojas A4), dibujar los pasos en SVG, zoom, pantalla encendida, «Tu papel», las paletas en grupos y toda la etapa Colorear. La fuente buena está en `estrellas/src/dibujo` y las otras apps llevan una copia exacta (se trae con `node herramientas/kit-dibujo.js traer`, y solo al sacar versión); ver `src/dibujo/LEEME.md`.

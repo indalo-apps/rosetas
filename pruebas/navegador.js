@@ -60,6 +60,16 @@ async function axe(p, donde) {
           if (!(b1 === 1 && /^\d+ bloques en \d+ piezas/.test(cb))) fallo(`${id}: Teselar › bloque mal (${b1} marcado, «${cb}»)`); else ok++;
         }
         await p.check('[name="ts-mod"][value="pieza"]');
+        // 1.12 · Girar el mosaico: Teselar, Colorear y la plantilla del mosaico, con el mismo giro; «Recto» lo quita
+        await p.click('#ts-giro .g90'); await p.waitForTimeout(30);
+        const gt = await p.$eval('#dib', d => d.innerHTML.includes('rotate(90)')), gv = await p.textContent('#ts-giro-v'), ga = await p.getAttribute('#dib', 'aria-label');
+        await p.goto(URL0 + `#e/${id}/colorear`); await p.waitForTimeout(150);
+        const gc = await p.$eval('#dib', d => d.innerHTML.includes('rotate(90)'));
+        await p.goto(URL0 + `#e/${id}/papel`); await p.waitForTimeout(150);
+        const gp = await p.textContent('#pt-giro-v'), gl = await p.evaluate(() => (document.querySelector('#vista [aria-label]') || {}).getAttribute?.('aria-label') || '');
+        await p.click('#pt-giro [data-g="0"]'); await p.goto(URL0 + `#e/${id}/teselar`); await p.waitForTimeout(100);
+        const g0 = await p.$eval('#dib', d => !d.innerHTML.includes('<g transform="rotate('));
+        if (!(gt && gv === '90°' && /girado 90° a la derecha/.test(ga) && gc && gp === '90°' && g0)) fallo(`${id}: Girar el mosaico no se aplica igual (${gt} ${gv} ${gc} ${gp} ${g0} «${ga}»)`); else ok++;
         // 1.10 · Rosetas en rombo: figuras recortadas, más al subir, Colorear igual y vuelta a piezas
         await p.check('[name="ts-forma"][value="rombo"]'); await p.waitForTimeout(50);
         const r0 = await p.$$eval('#dib .t0', x => x.length), c0 = await p.textContent('#ts-cuenta'), oc = await p.isHidden('#ts-piezas');
