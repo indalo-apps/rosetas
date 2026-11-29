@@ -2,7 +2,7 @@
 // Uso: node pruebas/geometria.js
 global.GEO = require('../src/dibujo/geometria.js');
 const PAT = require('../src/js/patrones.js'), CARAS = require('../src/js/caras.js'), G = GEO;
-global.CARAS = CARAS; const RECORTE = require('../src/js/recorte.js');
+global.CARAS = CARAS; const RECORTE = require('../src/js/recorte.js'), MODULOS = require('../src/js/modulos.js');
 let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); }, bien = () => ok++;
 const comprobar = (c, m) => c ? bien() : fallo(m);
 const segsDe = CARAS.segsDe;
@@ -118,6 +118,43 @@ for (const pat of PAT) {
   const c = RECORTE.calcular(PAT.find(p => p.id === 'thatta'), 2, 2, false).centros, xs = c.map(p => p.x), ys = c.map(p => p.y);
   const an = Math.max(...xs) - Math.min(...xs), al = Math.max(...ys) - Math.min(...ys);
   comprobar(Math.abs(al / an - Math.tan(54 * Math.PI / 180)) < 1e-6 && c.filter(p => Math.abs(p.x - (Math.max(...xs) + Math.min(...xs)) / 2) < 1e-6).length === 2, `Thatta: el rombo 2 × 2 no tiene la forma esperada (${(al / an).toFixed(3)})`);
+}
+// 1.11 · Módulos (Teselar): el mínimo llena la pieza con sus copias sin huecos ni solapes y no cambia el dibujo;
+// el bloque se repite por traslación y el dibujo no cambia al desplazarlo; Samarcanda no tiene simetrías dentro de la pieza
+{
+  const areaP = v => Math.abs(v.reduce((s, p, i) => s + G.crs(p, v[(i + 1) % v.length]), 0) / 2);
+  const dentroP = (v, p) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { const a = v[i], b = v[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  const muestras = segs => segs.flatMap(([a, b]) => { const n = Math.max(2, Math.ceil(G.dist(a, b) / 0.02)); return [...Array(n + 1)].map((_, i) => G.add(a, G.mul(G.sub(b, a), i / n))); });
+  const sobre = (S, p) => S.some(([a, b]) => { const d = G.sub(b, a), L = G.len(d); if (L < 1e-12 || Math.abs(G.crs(d, G.sub(p, a))) / L > 1e-5) return false; const t = G.dot(G.sub(p, a), d) / (L * L); return t > -1e-5 && t < 1 + 1e-5; });
+  const tieneMod = {}, tieneBloque = {};
+  for (const pat of PAT) {
+    const n = pat.id, M = MODULOS.de(pat), base = CARAS.motivo(pat), A = areaP(pat.borde.v);
+    const todo = CARAS.desplazamientos(pat, 6).flatMap(d => base.map(([a, b]) => [G.add(a, d), G.add(b, d)]));
+    const cerca = (p, r) => todo.filter(([a, b]) => Math.min(G.dist(a, p), G.dist(b, p), 9) < r + G.dist(a, b));
+    tieneMod[n] = !!M.minimo; tieneBloque[n] = !!M.bloque;
+    if (M.minimo) {
+      const { v, ops } = M.minimo, imgs = ops.map(o => v.map(q => CARAS.aplica(o, q)));
+      comprobar(Math.abs(areaP(v) * ops.length - A) < 1e-9, `${n}: el módulo mínimo no mide 1/${ops.length} de la pieza`);
+      comprobar(imgs.every(w => w.every(q => dentroP(pat.borde.v, G.add(G.mul(q, 0.999), G.mul(G.P(0, 0), 0.001))) || pat.borde.v.some((a, i) => { const b = pat.borde.v[(i + 1) % pat.borde.v.length]; return Math.abs(G.crs(G.sub(b, a), G.sub(q, a))) / G.dist(a, b) < 1e-9; }))), `${n}: una copia del módulo se sale de la pieza`);
+      // Puntos al azar de la pieza: cada uno, en una sola copia
+      let malos = 0; const xs = pat.borde.v.map(p => p.x), ys = pat.borde.v.map(p => p.y);
+      for (let k = 0; k < 400; k++) { const p = G.P(Math.min(...xs) + Math.random() * (Math.max(...xs) - Math.min(...xs)), Math.min(...ys) + Math.random() * (Math.max(...ys) - Math.min(...ys))); if (!dentroP(pat.borde.v, p)) continue; if (imgs.filter(w => dentroP(w, p)).length !== 1) malos++; }
+      comprobar(malos < 3, `${n}: las copias del módulo dejan huecos o se solapan (${malos} puntos)`);
+      // Cada copia deja el dibujo igual: las líneas del módulo, llevadas a cada copia, caen sobre el dibujo
+      for (const o of ops) { const mal1 = muestras(base).filter(p => dentroP(v, p)).map(p => CARAS.aplica(o, p)).filter(p => !sobre(cerca(p, 0.05), p)).length; comprobar(mal1 === 0, `${n}: con una copia del módulo el dibujo cambia (${mal1} puntos)`); }
+      comprobar(Math.abs(MODULOS.det(ops[0]) - 1) < 1e-12 && ops[0][4] === 0 && ops[0][1] === 0, `${n}: la primera copia del módulo no es él mismo`);
+    }
+    if (M.bloque) {
+      const { v, v1, v2 } = M.bloque;
+      comprobar(Math.abs(areaP(v) - Math.abs(G.crs(v1, v2))) < 1e-9, `${n}: el bloque no mide lo que su red`);
+      for (const t of [v1, v2]) { const mal1 = muestras(base).map(p => G.add(p, t)).filter(p => !sobre(cerca(p, 0.05), p)).length; comprobar(mal1 === 0, `${n}: al desplazar el bloque el dibujo cambia (${mal1} puntos)`); }
+    }
+  }
+  comprobar(PAT.every(p => tieneMod[p.id] || tieneBloque[p.id]), 'Algún patrón no tiene otro módulo que elegir');
+  comprobar(!tieneMod.samarcanda && tieneBloque.samarcanda && tieneBloque.thatta && tieneBloque.magrebi && !tieneBloque.malaga, 'Módulos: Samarcanda, Thatta, el Magreb o Málaga no tienen lo esperado');
+  // Samarcanda: ninguna simetría dentro de la pieza (por eso la pieza ya es el módulo mínimo)
+  const sam = PAT.find(p => p.id === 'samarcanda'), ts = CARAS.tintaDe(sam), ms = muestras(ts);
+  for (const o of [MODULOS.giro(180), MODULOS.espejo(0), MODULOS.espejo(90)]) comprobar(ms.some(p => !sobre(ts, CARAS.aplica(o, p))), 'Samarcanda: la pieza tiene una simetría y el módulo mínimo sería más pequeño');
 }
 console.log(`${ok} comprobaciones bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

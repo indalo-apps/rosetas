@@ -44,6 +44,22 @@ async function axe(p, donde) {
         const refl = await p.evaluate(i => !!PATRONES.find(x => x.id === i).rep.copias, id), ne = await p.$$eval('#dib .ts-espejo', x => x.length);
         if (refl !== (ne >= 1)) fallo(`${id}: Teselar ${refl ? 'no marca el reflejo' : 'marca un reflejo que no hay'}`); else ok++;
         await p.click('[data-ts="c"][data-d="-1"]'); await p.click('[data-ts="r"][data-d="-1"]');
+        // 1.11 · Módulo: el mínimo (una copia marcada, reflejos rayados, cuenta de módulos) y el bloque; vuelta a la pieza
+        const mods = await p.$$eval('[name="ts-mod"]', x => x.map(r => r.value));
+        if (!(mods[0] === 'pieza' && mods.length >= 2)) fallo(`${id}: Teselar no deja elegir otro módulo (${mods})`); else ok++;
+        if (mods.includes('minimo')) {
+          await p.check('[name="ts-mod"][value="minimo"]'); await p.waitForTimeout(30);
+          const m1 = await p.$$eval('#dib .ts-pieza', x => x.length), mr = await p.$$eval('#dib .ts-espejo', x => x.length), mf = await p.$$eval('#dib .ts-fina', x => x.length), cm = await p.textContent('#ts-cuenta'), tx = await p.textContent('#ts-mod-txt');
+          const nm = +(cm.match(/^(\d+) módulos/) || [])[1], np2 = +(cm.match(/en (\d+) piezas/) || [])[1], fr = await p.evaluate(i => MODULOS.de(PATRONES.find(x => x.id === i)).minimo.ops.length, id);
+          if (!(m1 === 1 && mr >= 1 && mf === np2 && nm === np2 * fr && tx.length > 20)) fallo(`${id}: Teselar › módulo mínimo mal (${m1} marcado, ${mr} reflejos, ${mf} piezas finas, «${cm}»)`); else ok++;
+          await axe(p, `${id}/teselar módulo mínimo (${nombre})`);
+        }
+        if (mods.includes('bloque')) {
+          await p.check('[name="ts-mod"][value="bloque"]'); await p.waitForTimeout(30);
+          const b1 = await p.$$eval('#dib .ts-pieza', x => x.length), cb = await p.textContent('#ts-cuenta');
+          if (!(b1 === 1 && /^\d+ bloques en \d+ piezas/.test(cb))) fallo(`${id}: Teselar › bloque mal (${b1} marcado, «${cb}»)`); else ok++;
+        }
+        await p.check('[name="ts-mod"][value="pieza"]');
         // 1.10 · Rosetas en rombo: figuras recortadas, más al subir, Colorear igual y vuelta a piezas
         await p.check('[name="ts-forma"][value="rombo"]'); await p.waitForTimeout(50);
         const r0 = await p.$$eval('#dib .t0', x => x.length), c0 = await p.textContent('#ts-cuenta'), oc = await p.isHidden('#ts-piezas');

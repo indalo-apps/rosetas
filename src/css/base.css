@@ -124,6 +124,7 @@ label.fila{cursor:pointer}
 .ts-ley li{display:flex;align-items:center;gap:6px}
 .ts-ley svg{width:34px;height:16px;flex:none}
 .dib .ts-pieza{fill:var(--d-marca);fill-opacity:.12;stroke:var(--d-marca);stroke-width:3;vector-effect:non-scaling-stroke}
+.dib .ts-fina{fill:none;stroke:var(--d-marca);stroke-width:1;stroke-opacity:.55;vector-effect:non-scaling-stroke}
 .dib .ts-espejo{fill:url(#ts-rayado);stroke:var(--d-marca);stroke-width:3;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
 /* Ventanas */
 .dlg{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.55);display:flex;align-items:flex-end;justify-content:center}

@@ -222,6 +222,11 @@
     const c0 = corte(pat) || { forma: 'piezas', a: 2, b: 2, vuelta: false };
     let forma = c0.forma, ra = c0.a, rb = c0.b, vuelta = c0.vuelta;
     const guardarCorte = () => { st.corte = { forma, a: ra, b: rb, vuelta }; guardar(); };
+    // Módulo (1.11): la pieza del pack, el bloque (se repite sin girar ni reflejar) o el módulo mínimo
+    const MD = MODULOS.de(pat), opciones = ['pieza', ...(MD.bloque ? ['bloque'] : []), ...(MD.minimo ? ['minimo'] : [])];
+    let modulo = opciones.includes(st.modulo) ? st.modulo : 'pieza';
+    const NOMBRE_MOD = { pieza: 'La pieza del pack', bloque: MD.bloque && !refl ? 'El cuadrado en punta (bloque)' : 'La pieza y su reflejo (bloque)', minimo: MD.minimo ? `El módulo mínimo (${MD.minimo.frac === 2 ? 'media pieza' : '1/' + MD.minimo.frac + ' de la pieza'})` : '' };
+    const notaMod = !MD.minimo ? 'Esta pieza no tiene simetrías por dentro (ni espejos ni giros): ella misma es el módulo mínimo.' : !MD.bloque ? 'Aquí la pieza ya se repite sin girarla ni darle la vuelta: es también el bloque.' : '';
     $('etapa').innerHTML = `
       <div class="cz">
         <div class="lienzo fijo" id="lz"><svg class="dib" id="dib" role="img"></svg></div>
@@ -233,16 +238,16 @@
               <label class="fila"><input type="radio" name="ts-forma" value="rombo"> Rosetas en rombo (recortado por las figuras)</label>
             </fieldset>
             <div id="ts-piezas">
+              <fieldset class="ts-forma" id="ts-mod"><legend>Módulo</legend>
+                ${opciones.map(o => `<label class="fila"><input type="radio" name="ts-mod" value="${o}"> ${NOMBRE_MOD[o]}</label>`).join('')}
+              </fieldset>
+              <p class="muted" id="ts-mod-txt" style="margin:0 0 8px"></p>
               <div class="ex-rep">
                 <div><span id="ts-cl">Columnas</span><div class="paso"><button data-ts="c" data-d="-1" aria-label="Una columna menos">−</button><output id="ts-c" aria-labelledby="ts-cl" aria-live="polite"></output><button data-ts="c" data-d="1" aria-label="Una columna más">+</button></div></div>
                 <div><span id="ts-rl">Filas</span><div class="paso"><button data-ts="r" data-d="-1" aria-label="Una fila menos">−</button><output id="ts-r" aria-labelledby="ts-rl" aria-live="polite"></output><button data-ts="r" data-d="1" aria-label="Una fila más">+</button></div></div>
               </div>
               <label class="fila mt"><input type="checkbox" id="ts-marcar"> Marcar las piezas</label>
-              <ul class="ts-ley" id="ts-ley">
-                <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="var(--d-marca)" fill-opacity=".15" stroke="var(--d-marca)" stroke-width="2.5"/></svg>La pieza que has dibujado</li>
-                ${refl ? '<li><svg viewBox="0 0 34 16" aria-hidden="true"><defs><pattern id="ts-ley-r" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="var(--d-marca)" fill-opacity=".45"/></pattern></defs><rect x="3" y="2" width="28" height="12" fill="url(#ts-ley-r)" stroke="var(--d-marca)" stroke-width="2.5" stroke-dasharray="2 3"/></svg>Su reflejo (rayado y a puntos)</li>' : ''}
-                <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Las demás piezas (a rayas)</li>
-              </ul>
+              <ul class="ts-ley" id="ts-ley"></ul>
             </div>
             <div id="ts-rombo">
               <p class="muted" style="margin:0 0 8px">Como en los cuadros: se eligen rosetas en rombo y se dibujan solo las figuras que las rodean. El borde va por las líneas del dibujo. Colorear y la imagen salen también así.</p>
@@ -271,23 +276,54 @@
       $('ts-piezas').hidden = forma !== 'piezas'; $('ts-rombo').hidden = forma !== 'rombo';
       if (forma === 'rombo') return pintarRombo();
       const { lista } = piezasMosaico(pat, cols, filas), B = CARAS.bordes(pat), M = CARAS.copias(pat), base = CARAS.tintaDe(pat);
-      let o = '', bordes = '', pts = [];
+      let o = '', bordes = '', finas = '', pts = [], nU = 0, nR = 0;
+      const en0 = t => Math.abs(t.x) < 1e-6 && Math.abs(t.y) < 1e-6, hay0 = d => lista.some(u => u.k === 0 && GEO.dist(u.d, d) < 1e-6);
       lista.forEach((t, i) => {
         const mueve = q => GEO.add(CARAS.aplica(M[t.k], q), t.d);
         o += base.map(([a, b]) => el(GEO.seg(mueve(a), mueve(b)), 't0')).join('');
         const bv = B[t.k].v.map(q => GEO.add(q, t.d)); pts.push(...bv);
-        const esta = Math.abs(t.x) < 1e-6 && Math.abs(t.y) < 1e-6, espejo = refl && t.k === 1 && Math.abs(t.y) < 1e-6 && t.x > 0 && t.x < 1.01 * Math.min(...lista.filter(u => u.x > 1e-6 && Math.abs(u.y) < 1e-6).map(u => u.x));
-        if (marcar) bordes += el(GEO.poli(bv, true), esta ? 'ts-pieza' : espejo ? 'ts-espejo' : 'borde');
+        if (!marcar) return;
+        if (modulo === 'pieza') {
+          const espejo = refl && t.k === 1 && Math.abs(t.y) < 1e-6 && t.x > 0 && t.x < 1.01 * Math.min(...lista.filter(u => u.x > 1e-6 && Math.abs(u.y) < 1e-6).map(u => u.x));
+          bordes += el(GEO.poli(bv, true), en0(t) ? 'ts-pieza' : espejo ? 'ts-espejo' : 'borde');
+          return;
+        }
+        // Con bloque o módulo, la pieza del pack queda con línea fina
+        finas += el(GEO.poli(bv, true), 'ts-fina');
+        if (modulo === 'minimo') MD.minimo.ops.forEach((op, j) => {
+          const m = MODULOS.comp(M[t.k], op), w = MD.minimo.v.map(q => GEO.add(CARAS.aplica(m, q), t.d)), r = MODULOS.det(m) < 0;
+          nU++; if (r) nR++;
+          bordes += el(GEO.poli(w, true), en0(t) && j === 0 ? 'ts-pieza' : r ? 'ts-espejo' : 'borde');
+        });
+        else if (refl) {
+          // La pieza y su reflejo forman un bloque; un reflejo sin su pieza (en el borde del mosaico) va solo
+          if (t.k === 0) { nU++; bordes += el(GEO.poli(MD.bloque.v.map(q => GEO.add(q, t.d)), true), en0(t) ? 'ts-pieza' : 'borde'); }
+          else if (!hay0(t.d)) bordes += el(GEO.poli(bv, true), 'borde');
+        } else { nU++; bordes += el(GEO.poli(MD.bloque.v.map(q => GEO.add(q, t.d)), true), en0(t) ? 'ts-pieza' : 'borde'); }
       });
+      bordes = finas + bordes;
       const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), m = 0.08 * Math.max(x1 - x0, y1 - y0);
       dib.setAttribute('viewBox', `${f(x0 - m)} ${f(-y1 - m)} ${f(x1 - x0 + 2 * m)} ${f(y1 - y0 + 2 * m)}`);
       dib.innerHTML = '<defs><pattern id="ts-rayado" patternUnits="userSpaceOnUse" width="' + f(red.sx / 14) + '" height="' + f(red.sx / 14) + '" patternTransform="rotate(45)"><rect width="' + f(red.sx / 28) + '" height="' + f(red.sx / 14) + '" fill="var(--d-marca)" fill-opacity=".22"/></pattern></defs>' + o + bordes;
-      dib.setAttribute('aria-label', `${pat.nombre}: ${lista.length} piezas repetidas, ${cols} columnas por ${filas} filas${refl ? ', alternando la pieza y su reflejo' : ''}.`);
+      const piezasTxt = `${lista.length} piezas${refl ? ` (${lista.filter(t => t.k === 0).length} sin reflejar y ${lista.filter(t => t.k !== 0).length} reflejadas)` : ''}`;
+      const modTxt = !marcar || modulo === 'pieza' ? '' : modulo === 'minimo' ? `${nU} módulos (${nR} reflejados)` : `${nU} bloques`;
+      dib.setAttribute('aria-label', `${pat.nombre}: ${lista.length} piezas repetidas, ${cols} columnas por ${filas} filas${refl ? ', alternando la pieza y su reflejo' : ''}${modTxt ? `; marcados ${modTxt}` : ''}.`);
       $('ts-c').textContent = cols; $('ts-r').textContent = filas;
-      $('ts-cuenta').textContent = `${lista.length} piezas${refl ? ` (${lista.filter(t => t.k === 0).length} sin reflejar y ${lista.filter(t => t.k !== 0).length} reflejadas)` : ''}.`;
+      $('ts-cuenta').textContent = modTxt ? `${modTxt} en ${piezasTxt}.` : `${piezasTxt}.`;
+      $('ts-mod-txt').textContent = modulo === 'pieza' ? notaMod : MD[modulo].texto;
+      // Leyenda según lo que se marca
+      const sv = (r, extra) => `<svg viewBox="0 0 34 16" aria-hidden="true">${extra || ''}${r}</svg>`;
+      const lleno = '<rect x="3" y="2" width="28" height="12" fill="var(--d-marca)" fill-opacity=".15" stroke="var(--d-marca)" stroke-width="2.5"/>';
+      const rayado = '<rect x="3" y="2" width="28" height="12" fill="url(#ts-ley-r)" stroke="var(--d-marca)" stroke-width="2.5" stroke-dasharray="2 3"/>', defR = '<defs><pattern id="ts-ley-r" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="var(--d-marca)" fill-opacity=".45"/></pattern></defs>';
+      const rayas = '<rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1.5" stroke-dasharray="5 4"/>', fina = '<rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1" stroke-opacity=".55"/>';
+      const ley = modulo === 'pieza' ? [[lleno, 'La pieza que has dibujado'], ...(refl ? [[rayado, 'Su reflejo (rayado y a puntos)', defR]] : []), [rayas, 'Las demás piezas (a rayas)']]
+        : modulo === 'minimo' ? [[lleno, 'El módulo'], [rayado, 'Sus copias reflejadas (rayado y a puntos)', defR], [rayas, 'Las demás copias (a rayas)'], [fina, 'Borde de la pieza del pack (línea fina)']]
+        : [[lleno, 'Un bloque'], [rayas, 'Los demás bloques (a rayas)'], [fina, 'Borde de la pieza del pack (línea fina)']];
+      $('ts-ley').innerHTML = ley.map(([r, t, d]) => `<li>${sv(r, d)}${t}</li>`).join('');
       $('ts-ley').hidden = !marcar;
     }
     $('etapa').querySelectorAll('[name="ts-forma"]').forEach(r => { r.checked = r.value === forma; r.onchange = () => { forma = r.value; guardarCorte(); pintar(); }; });
+    $('etapa').querySelectorAll('[name="ts-mod"]').forEach(r => { r.checked = r.value === modulo; r.onchange = () => { modulo = st.modulo = r.value; if (modulo !== 'pieza' && !marcar) { marcar = st.tsM = true; $('ts-marcar').checked = true; } guardar(); pintar(); }; });
     $('ts-marcar').checked = marcar; $('ts-marcar').onchange = e => { marcar = st.tsM = e.target.checked; guardar(); pintar(); };
     $('ts-vuelta').checked = vuelta; $('ts-vuelta').onchange = e => { vuelta = e.target.checked; guardarCorte(); pintar(); };
     $('ts-piezas').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; const v = Math.max(1, Math.min(10, (b.dataset.ts === 'c' ? cols : filas) + +b.dataset.d)); if (b.dataset.ts === 'c') cols = st.tsC = v; else filas = st.tsF = v; guardar(); pintar(); };
