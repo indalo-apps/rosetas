@@ -4,7 +4,7 @@
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const URL0 = 'http://127.0.0.1:8765/';
-global.GEO = require('../src/js/geometria.js');
+global.GEO = require('../src/dibujo/geometria.js');
 const IDS = require('../src/js/patrones.js').map(p => p.id);
 const alPrincipio = async p => { while (!(await p.isDisabled('#ant'))) await p.click('#ant'); };
 let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); };
@@ -45,12 +45,22 @@ async function axe(p, donde) {
         if (refl !== (ne >= 1)) fallo(`${id}: Teselar ${refl ? 'no marca el reflejo' : 'marca un reflejo que no hay'}`); else ok++;
         await p.click('[data-ts="c"][data-d="-1"]'); await p.click('[data-ts="r"][data-d="-1"]');
       }
+      // 1.9 · Kit de dibujo: zoom en Trazar, Teselar y Colorear y «Mantener la pantalla encendida» en Trazar
+      if (tema === 'light' && id === IDS[0] && et !== 'papel') {
+        await p.goto(URL0 + `#e/${id}/${et}`); await p.waitForTimeout(100);
+        await p.click('#lz [data-z="mas"]'); await p.waitForTimeout(50);
+        const z1 = await p.evaluate(() => ({ a: document.getElementById('lz').classList.contains('ampliado'), t: getComputedStyle(document.getElementById('dib')).transform }));
+        await p.click('#lz [data-z="normal"]'); await p.waitForTimeout(50);
+        const z2 = await p.evaluate(() => document.getElementById('lz').classList.contains('ampliado'));
+        if (!(z1.a && z1.t !== 'none' && !z2)) fallo(`${id}/${et}: el zoom no amplía o no vuelve al tamaño normal`); else ok++;
+        if (et === 'trazar' && (await p.$$('#fila-enc')).length !== 1) fallo(`${id}: falta «Mantener la pantalla encendida»`); else if (et === 'trazar') ok++;
+      }
       if (et === 'colorear' && tema === 'light') {
         // Las paletas de Estrellas y de Mosaicos, cada una con su tira de colores (1.5)
         const tiras = await p.$$eval('#paletas button', x => x.map(b => b.querySelectorAll('.pal-tira i').length));
-        if (!(tiras.length >= 13 && tiras.every(n => n >= 4))) fallo(`${id}: faltan paletas o su tira de colores (${tiras})`); else ok++;
+        if (!(tiras.length >= 23 && tiras.every(n => n >= 4) && (await p.$$('#paletas .grupo-pal')).length === 3)) fallo(`${id}: faltan paletas o su tira de colores (${tiras})`); else ok++;
         // Al elegir una paleta de Mosaicos (Alhambra) se pinta todo el mosaico con sus colores
-        await p.click('#paletas button[data-p="5"]');
+        await p.click(await p.evaluate(() => `#paletas button[data-p="${PALETAS.findIndex(x => x.n === 'Alhambra (Mosaicos)')}"]`));
         const pint = await p.evaluate(() => { const l = [...document.querySelectorAll('#dib path.cara')].map(x => x.getAttribute('fill')); return [l.length, l.filter(f => f !== '#fffdf8').length, new Set(l).size]; });
         if (!(pint[0] > 0 && pint[1] === pint[0] && pint[2] >= 2)) fallo(`${id}: al elegir la paleta Alhambra no se pinta el mosaico (${pint})`); else ok++;
         if (id === IDS[0] || id === 'samarcanda') {
@@ -110,6 +120,15 @@ async function axe(p, donde) {
         await p.click('#pt [data-v="radio"]'); await p.fill('#pv', '5'); await p.goto(URL0 + `#e/${id}/trazar`); await p.waitForTimeout(100); await alPrincipio(p); await p.click('#sig');
         if (!/Radio de la circunferencia\s*5,0 cm/.test(await p.textContent('#med-paso'))) fallo(`${id}: Trazar no usa el tamaño elegido en «En papel»`); else ok++;
         await p.goto(URL0 + `#e/${id}/papel`); await p.waitForTimeout(100);
+        // 1.9 · Kit de dibujo: en A3, la plantilla del mosaico también en hojas A4 (varias páginas); en A4, no
+        if (id === IDS[0]) {
+          await p.click('#pq [data-v="mosaico"]'); await p.click('#pp button[data-v="A3"]');
+          if (await p.isHidden('#pdf-a4')) fallo(`${id}: en A3 no sale «En hojas A4»`); else ok++;
+          const pags = await p.evaluate(() => new Promise(ok => { const o = URL.createObjectURL; URL.createObjectURL = b => { b.text().then(t => ok((t.match(/\/Type \/Page /g) || []).length)); URL.createObjectURL = o; return o.call(URL, b); }; document.getElementById('pdf-a4').click(); }));
+          if (pags < 2) fallo(`${id}: la plantilla en hojas A4 tiene ${pags} páginas`); else ok++;
+          await p.click('#pp button[data-v="A4"]');
+          if (!(await p.isHidden('#pdf-a4'))) fallo(`${id}: en A4 sale «En hojas A4»`); else ok++;
+        }
         for (const q of ['mosaico', 'lapiz', 'dibujo']) {
           await p.click(`#pq [data-v="${q}"]`);
           if (await p.isDisabled('#pdf')) { fallo(`${id}: el botón del PDF (${q}) está desactivado`); continue; }

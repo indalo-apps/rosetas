@@ -1,6 +1,6 @@
-/* ===== Geometría con regla y compás (Rosetas · © 2026 Carlos Moreno Otto) =====
+/* ===== Kit de dibujo · geometría con regla y compás (© 2026 Carlos Moreno Otto) =====
    Todo se calcula con regla y compás: cada punto es el corte de dos líneas o de una línea y una circunferencia,
-   como en los packs de Samira Mian. Coordenadas matemáticas (y hacia arriba), circunferencia de partida de radio 1.
+   como en los libros y los packs que siguen las apps. Coordenadas matemáticas (y hacia arriba), circunferencia de partida de radio 1.
    Sirve en la página y en node (pruebas).                                                                        */
 const GEO = (function () {
   const R = Math.PI / 180, EPS = 1e-9;

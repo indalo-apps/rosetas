@@ -1,6 +1,6 @@
 // Pruebas del contenido, sin navegador: geometría de los patrones, repetición de la pieza, piezas para colorear y simetrías.
 // Uso: node pruebas/geometria.js
-global.GEO = require('../src/js/geometria.js');
+global.GEO = require('../src/dibujo/geometria.js');
 const PAT = require('../src/js/patrones.js'), CARAS = require('../src/js/caras.js'), G = GEO;
 let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); }, bien = () => ok++;
 const comprobar = (c, m) => c ? bien() : fallo(m);

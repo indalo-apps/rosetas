@@ -20,7 +20,7 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
 
 ## Cómo está hecha
 
-- `src/js/geometria.js`: el motor (`GEO`): rectas, circunferencias y sus cruces; todo con la circunferencia de partida de radio 1.
+- `src/dibujo/` (desde la 1.9): el **kit de dibujo**, común con Estrellas: geometría (`GEO`), cartas de acuarela, PDF (también en hojas A4), dibujar los pasos en SVG, zoom, pantalla encendida, «Tu papel», las paletas en grupos y toda la etapa Colorear. La fuente buena está en `estrellas/src/dibujo` y las otras apps llevan una copia exacta (se trae con `node herramientas/kit-dibujo.js traer`, y solo al sacar versión); ver `src/dibujo/LEEME.md`.
 - `src/js/patrones.js`: los patrones (`PATRONES`). Cada paso tiene su texto, sus líneas de lápiz (`cons`), sus tramos de rotulador (`tinta`), los cruces marcados (`cuadros`) y dónde pinchar el compás (`compas`). Cada patrón lleva el borde de la pieza (`borde`) y cómo se repite (`rep`: dos desplazamientos `v1`, `v2` y, si la pieza va reflejada, sus `copias`).
   - Málaga y Alhambra: escritos a mano con la geometría del pack. En la Alhambra todo sale del radio OC (`r`), con `a = r·sen 22,5°` y `b = r·cos 22,5°`; la prueba comprueba las coincidencias exactas de la construcción.
   - Thatta: la construcción, a mano; los tramos de rotulador (`THATTA`), sacados de las figuras del pack con un detector (tramos azules entre cruces exactos), simetrizados con el giro de media vuelta y repartidos por los pasos 23 a 28 del pack.
@@ -31,7 +31,6 @@ App para aprender a dibujar con regla y compás mosaicos islámicos a partir de 
   - El Magreb (`MAGH`, desde la 1.8): método de la pieza entera del pack (pasos 1 a 21). Con T = tan 22,5°: circunferencias de ½, líneas por los puntos de contacto (B = ½·sen 22,5°, D = cos 22,5° − B, E = cos 22,5° + B), octógono de radio 1 − T/2, C = 1,5·sen 22,5°, arcos de radio √2 − (1 − T/2) y la abertura √2 − 1 llevada hacia el centro (A = (1,5 − √2)·sen 22,5°). Tinta: la medida antes, ajustada igual que en El Cairo y repartida por los pasos 22 a 26.
   - Herramientas de detección (fuera del repositorio): esqueleto de la tinta, grafo de cruces, ajuste a cruces exactos y reparto por pasos según en qué figura del pack aparece cada tramo.
 - `src/js/caras.js`: el mosaico (la pieza y sus copias, repetidas) y las piezas para colorear: grafo plano de las líneas de la pieza y de sus vecinas; de cada figura se guarda una sola copia (la que tiene el centro en la pieza de referencia), así una figura que pasa de una pieza a otra se pinta entera.
-- `src/js/pdf.js`: PDF vectorial de una página, sin librerías.
 - `src/js/app.js`: pantallas; `src/js/ajustes.js`: ajustes, novedades y actualización automática; `src/js/kit.js`: ayuda para instalar (pieza común).
 
 `index.html` se construye desde `src/` con `node herramientas/construir.js` y se sube siempre construido.
@@ -41,7 +40,7 @@ Enlace para instalarla en el móvil: https://indalo-apps.github.io/rosetas/?inst
 
 ## Pruebas
 
-`npm test`: comprueba que `index.html` está al día, la geometría (`pruebas/geometria.js`: unas 900 comprobaciones: pasos, que todo cabe, que cada punto marcado y cada extremo de rotulador es un cruce, que cada tramo va por una línea de lápiz o une dos puntos marcados, que la tinta no se sale de la pieza, que al repetir la pieza ninguna línea queda suelta, que las copias tapan justo el plano, la simetría de cada pieza y que las piezas para colorear cubren el mosaico), el navegador (`pruebas/navegador.js`: axe en todas las pantallas en claro y oscuro, recorrer los pasos, el paso de repetir, pintar una pieza en todas sus copias y deshacer, las tres plantillas en PDF) y la usabilidad en el móvil (`pruebas/usabilidad.js`).
+`npm test`: comprueba que el kit de dibujo no se ha tocado a mano (`node herramientas/kit-dibujo.js --ver`), que `index.html` está al día, la geometría (`pruebas/geometria.js`: unas 900 comprobaciones: pasos, que todo cabe, que cada punto marcado y cada extremo de rotulador es un cruce, que cada tramo va por una línea de lápiz o une dos puntos marcados, que la tinta no se sale de la pieza, que al repetir la pieza ninguna línea queda suelta, que las copias tapan justo el plano, la simetría de cada pieza y que las piezas para colorear cubren el mosaico), el navegador (`pruebas/navegador.js`: axe en todas las pantallas en claro y oscuro, recorrer los pasos, el paso de repetir, pintar una pieza en todas sus copias y deshacer, las tres plantillas en PDF) y la usabilidad en el móvil (`pruebas/usabilidad.js`).
 
 ## Cómo sacar una versión nueva
 
