@@ -2,6 +2,7 @@
 // Uso: node pruebas/geometria.js
 global.GEO = require('../src/dibujo/geometria.js');
 const PAT = require('../src/js/patrones.js'), CARAS = require('../src/js/caras.js'), G = GEO;
+global.CARAS = CARAS; const RECORTE = require('../src/js/recorte.js');
 let ok = 0, mal = 0; const fallo = m => { mal++; console.log('✗ ' + m); }, bien = () => ok++;
 const comprobar = (c, m) => c ? bien() : fallo(m);
 const segsDe = CARAS.segsDe;
@@ -89,6 +90,34 @@ const P = id => PAT.find(p => p.id === id);
 { // Málaga: las paralelas a los lados del hexágono se apartan de él lo mismo que las parejas del centro
   const p = P('malaga'), xs = p.pasos[6].cons.map(l => Math.abs(G.crs(G.sub(l.b, l.a), l.a)) / G.dist(l.a, l.b));
   comprobar(xs.every(x => Math.abs(x - (Math.sqrt(3) / 2 - Math.sqrt(3) / 12)) < 1e-9), 'Málaga: las paralelas del paso 7 están mal colocadas');
+}
+// 1.10 · Recortar por rosetas en rombo (Teselar): figuras de dentro, contorno cerrado y rombo de Thatta
+for (const pat of PAT) {
+  const n = pat.id, { caras } = CARAS.calcular(pat), max = Math.max(...caras.map(c => c.lados));
+  for (const [a, b] of [[1, 1], [2, 2], [3, 2]]) {
+    const R = RECORTE.calcular(pat, a, b, false), V = RECORTE.calcular(pat, a, b, true);
+    comprobar(R.centros.length === a * b, `${n} ${a}×${b}: ${R.centros.length} rosetas`);
+    // En cada centro hay una estrella central (la figura con más lados), y está dentro
+    comprobar(R.centros.every(c => R.lista.some(t => caras[t.i].lados === max && G.dist(t.c, c) < 1e-6)), `${n} ${a}×${b}: falta la estrella de alguna roseta`);
+    // Sin figuras repetidas
+    const ks = new Set(R.lista.map(t => t.i + '|' + t.d.x.toFixed(6) + ',' + t.d.y.toFixed(6)));
+    comprobar(ks.size === R.lista.length, `${n} ${a}×${b}: figuras repetidas`);
+    // Contorno cerrado: cada vértice del contorno sale en un número par de lados
+    const g = new Map(); RECORTE.contorno(R).forEach(k => k.split('|').forEach(v => g.set(v, (g.get(v) || 0) + 1)));
+    comprobar(g.size > 0 && [...g.values()].every(x => x % 2 === 0), `${n} ${a}×${b}: el contorno no se cierra`);
+    // Las rosetas de un rombo con más de una tocan: una sola pieza, sin islas
+    const vec = new Map(); R.lista.forEach((t, i) => t.v.forEach((p, j) => { const k = RECORTE.lado(p, t.v[(j + 1) % t.v.length]); (vec.get(k) || vec.set(k, []).get(k)).push(i); }));
+    const vis = new Set([0]), cola = [0]; const adj = R.lista.map(() => []); for (const l of vec.values()) if (l.length === 2) { adj[l[0]].push(l[1]); adj[l[1]].push(l[0]); }
+    while (cola.length) for (const j of adj[cola.pop()]) if (!vis.has(j)) { vis.add(j); cola.push(j); }
+    comprobar(vis.size === R.lista.length, `${n} ${a}×${b}: el recorte sale en trozos sueltos (${vis.size} de ${R.lista.length})`);
+    comprobar(V.lista.length > R.lista.length && R.lista.every(t => V.lista.includes(t) || V.lista.some(u => u.i === t.i && G.dist(u.d, t.d) < 1e-6)), `${n} ${a}×${b}: «una vuelta más» no añade figuras alrededor`);
+  }
+}
+{
+  // Thatta en 2 × 2: rombo con las rosetas arriba, abajo, a la izquierda y a la derecha (alto/ancho = tan 54°)
+  const c = RECORTE.calcular(PAT.find(p => p.id === 'thatta'), 2, 2, false).centros, xs = c.map(p => p.x), ys = c.map(p => p.y);
+  const an = Math.max(...xs) - Math.min(...xs), al = Math.max(...ys) - Math.min(...ys);
+  comprobar(Math.abs(al / an - Math.tan(54 * Math.PI / 180)) < 1e-6 && c.filter(p => Math.abs(p.x - (Math.max(...xs) + Math.min(...xs)) / 2) < 1e-6).length === 2, `Thatta: el rombo 2 × 2 no tiene la forma esperada (${(al / an).toFixed(3)})`);
 }
 console.log(`${ok} comprobaciones bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

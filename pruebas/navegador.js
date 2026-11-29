@@ -44,6 +44,16 @@ async function axe(p, donde) {
         const refl = await p.evaluate(i => !!PATRONES.find(x => x.id === i).rep.copias, id), ne = await p.$$eval('#dib .ts-espejo', x => x.length);
         if (refl !== (ne >= 1)) fallo(`${id}: Teselar ${refl ? 'no marca el reflejo' : 'marca un reflejo que no hay'}`); else ok++;
         await p.click('[data-ts="c"][data-d="-1"]'); await p.click('[data-ts="r"][data-d="-1"]');
+        // 1.10 · Rosetas en rombo: figuras recortadas, más al subir, Colorear igual y vuelta a piezas
+        await p.check('[name="ts-forma"][value="rombo"]'); await p.waitForTimeout(50);
+        const r0 = await p.$$eval('#dib .t0', x => x.length), c0 = await p.textContent('#ts-cuenta'), oc = await p.isHidden('#ts-piezas');
+        await p.click('[data-rb="a"][data-d="1"]'); const r1 = await p.$$eval('#dib .t0', x => x.length), c1 = await p.textContent('#ts-cuenta');
+        if (!(oc && r0 > 3 && r1 > r0 && /^4 rosetas/.test(c0) && /^6 rosetas/.test(c1))) fallo(`${id}: Teselar en rombo no recorta bien (${r0} → ${r1} figuras, «${c0}», «${c1}»)`); else ok++;
+        await p.click('[data-rb="a"][data-d="-1"]'); await axe(p, `${id}/teselar en rombo (${nombre})`);
+        await p.goto(URL0 + `#e/${id}/colorear`); await p.waitForTimeout(150);
+        const nc = await p.$$eval('#dib .cara', x => x.length);
+        if (nc !== r0) fallo(`${id}: Colorear no sale recortado como en Teselar (${nc} figuras, ${r0} en Teselar)`); else ok++;
+        await p.goto(URL0 + `#e/${id}/teselar`); await p.waitForTimeout(100); await p.check('[name="ts-forma"][value="piezas"]');
       }
       // 1.9 · Kit de dibujo: zoom en Trazar, Teselar y Colorear y «Mantener la pantalla encendida» en Trazar
       if (tema === 'light' && id === IDS[0] && et !== 'papel') {

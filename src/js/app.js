@@ -210,34 +210,66 @@
     const e = 1e-6, lista = rel.filter(t => t.x > -sx / 2 - e && t.x < (cols - 0.5) * sx - e && t.y > -e && t.y < filas * sy - e);
     return { lista, sx, sy };
   }
+  // Forma del mosaico: «piezas» (columnas × filas de piezas enteras) o «rombo» (rosetas en rombo, recortado por las figuras)
+  const corte = pat => { const c = PP(pat.id).corte; return c && c.forma === 'rombo' ? { forma: 'rombo', a: c.a || 2, b: c.b || 2, vuelta: !!c.vuelta } : null; };
+  const recorte = pat => { const c = corte(pat); return c ? RECORTE.calcular(pat, c.a, c.b, c.vuelta) : null; };
+  const vbCaja = (k, m) => { m = m == null ? 0.06 * Math.max(k[1] - k[0], k[3] - k[2]) : m; return `${f(k[0] - m)} ${f(-k[3] - m)} ${f(k[1] - k[0] + 2 * m)} ${f(k[3] - k[2] + 2 * m)}`; };
   function teselar(pat) {
     const st = PP(pat.id), refl = !!pat.rep.copias;
     // Si las filas van al tresbolillo (medio paso), se empieza con las filas que hacen el dibujo más o menos cuadrado
     const red = piezasMosaico(pat, 1, 1);
     let cols = st.tsC || 3, filas = st.tsF || Math.max(3, Math.min(10, Math.round(3 * red.sx / red.sy))), marcar = st.tsM !== false;
+    const c0 = corte(pat) || { forma: 'piezas', a: 2, b: 2, vuelta: false };
+    let forma = c0.forma, ra = c0.a, rb = c0.b, vuelta = c0.vuelta;
+    const guardarCorte = () => { st.corte = { forma, a: ra, b: rb, vuelta }; guardar(); };
     $('etapa').innerHTML = `
       <div class="cz">
         <div class="lienzo fijo" id="lz"><svg class="dib" id="dib" role="img"></svg></div>
         <div class="panel">
           <section class="tarj"><h2 style="margin-top:0">Teselar</h2>
             <p>${refl ? `Esta pieza se repite <b>reflejada</b>: la de al lado es su imagen en un espejo (das la vuelta al papel vegetal). La pieza y su reflejo, juntas, se repiten desplazándolas, sin girarlas.` : `La pieza se repite <b>desplazándola</b>, sin girarla ni darle la vuelta (por traslación).`} Así cubre la pared sin dejar huecos: eso es teselar. Las líneas pasan de una pieza a la siguiente.</p>
-            <div class="ex-rep">
-              <div><span id="ts-cl">Columnas</span><div class="paso"><button data-ts="c" data-d="-1" aria-label="Una columna menos">−</button><output id="ts-c" aria-labelledby="ts-cl" aria-live="polite"></output><button data-ts="c" data-d="1" aria-label="Una columna más">+</button></div></div>
-              <div><span id="ts-rl">Filas</span><div class="paso"><button data-ts="r" data-d="-1" aria-label="Una fila menos">−</button><output id="ts-r" aria-labelledby="ts-rl" aria-live="polite"></output><button data-ts="r" data-d="1" aria-label="Una fila más">+</button></div></div>
+            <fieldset class="ts-forma"><legend>Forma del mosaico</legend>
+              <label class="fila"><input type="radio" name="ts-forma" value="piezas"> Piezas en filas y columnas</label>
+              <label class="fila"><input type="radio" name="ts-forma" value="rombo"> Rosetas en rombo (recortado por las figuras)</label>
+            </fieldset>
+            <div id="ts-piezas">
+              <div class="ex-rep">
+                <div><span id="ts-cl">Columnas</span><div class="paso"><button data-ts="c" data-d="-1" aria-label="Una columna menos">−</button><output id="ts-c" aria-labelledby="ts-cl" aria-live="polite"></output><button data-ts="c" data-d="1" aria-label="Una columna más">+</button></div></div>
+                <div><span id="ts-rl">Filas</span><div class="paso"><button data-ts="r" data-d="-1" aria-label="Una fila menos">−</button><output id="ts-r" aria-labelledby="ts-rl" aria-live="polite"></output><button data-ts="r" data-d="1" aria-label="Una fila más">+</button></div></div>
+              </div>
+              <label class="fila mt"><input type="checkbox" id="ts-marcar"> Marcar las piezas</label>
+              <ul class="ts-ley" id="ts-ley">
+                <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="var(--d-marca)" fill-opacity=".15" stroke="var(--d-marca)" stroke-width="2.5"/></svg>La pieza que has dibujado</li>
+                ${refl ? '<li><svg viewBox="0 0 34 16" aria-hidden="true"><defs><pattern id="ts-ley-r" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="var(--d-marca)" fill-opacity=".45"/></pattern></defs><rect x="3" y="2" width="28" height="12" fill="url(#ts-ley-r)" stroke="var(--d-marca)" stroke-width="2.5" stroke-dasharray="2 3"/></svg>Su reflejo (rayado y a puntos)</li>' : ''}
+                <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Las demás piezas (a rayas)</li>
+              </ul>
             </div>
-            <label class="fila mt"><input type="checkbox" id="ts-marcar"> Marcar las piezas</label>
-            <ul class="ts-ley" id="ts-ley">
-              <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="var(--d-marca)" fill-opacity=".15" stroke="var(--d-marca)" stroke-width="2.5"/></svg>La pieza que has dibujado</li>
-              ${refl ? '<li><svg viewBox="0 0 34 16" aria-hidden="true"><defs><pattern id="ts-ley-r" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2.5" height="5" fill="var(--d-marca)" fill-opacity=".45"/></pattern></defs><rect x="3" y="2" width="28" height="12" fill="url(#ts-ley-r)" stroke="var(--d-marca)" stroke-width="2.5" stroke-dasharray="2 3"/></svg>Su reflejo (rayado y a puntos)</li>' : ''}
-              <li><svg viewBox="0 0 34 16" aria-hidden="true"><rect x="3" y="2" width="28" height="12" fill="none" stroke="var(--d-marca)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Las demás piezas (a rayas)</li>
-            </ul>
+            <div id="ts-rombo">
+              <p class="muted" style="margin:0 0 8px">Como en los cuadros: se eligen rosetas en rombo y se dibujan solo las figuras que las rodean. El borde va por las líneas del dibujo. Colorear y la imagen salen también así.</p>
+              <div class="ex-rep">
+                <div><span id="ts-al">Rosetas a la izquierda</span><div class="paso"><button data-rb="a" data-d="-1" aria-label="Una roseta menos a la izquierda">−</button><output id="ts-a" aria-labelledby="ts-al" aria-live="polite"></output><button data-rb="a" data-d="1" aria-label="Una roseta más a la izquierda">+</button></div></div>
+                <div><span id="ts-bl">Rosetas a la derecha</span><div class="paso"><button data-rb="b" data-d="-1" aria-label="Una roseta menos a la derecha">−</button><output id="ts-b" aria-labelledby="ts-bl" aria-live="polite"></output><button data-rb="b" data-d="1" aria-label="Una roseta más a la derecha">+</button></div></div>
+              </div>
+              <label class="fila mt"><input type="checkbox" id="ts-vuelta"> Una vuelta más de figuras alrededor</label>
+            </div>
             <p class="muted" id="ts-cuenta" aria-live="polite" style="margin:8px 0 0"></p>
             <div class="ops mt"><button id="ts-ant">‹ Trazar</button><button class="prim" id="ts-sig">Siguiente: colorear ›</button></div>
           </section>
         </div>
       </div>`;
     const dib = $('dib'); fijar($('lz')); DIBUJO.zoomable($('lz'));
+    function pintarRombo() {
+      const R = RECORTE.calcular(pat, ra, rb, vuelta);
+      dib.setAttribute('viewBox', vbCaja(R.caja));
+      dib.innerHTML = R.lista.map(t => el(GEO.poli(t.v, true), 't0')).join('');
+      const n = R.centros.length;
+      dib.setAttribute('aria-label', `${pat.nombre}: ${n === 1 ? 'una roseta' : `${n} rosetas en rombo, ${ra} por ${rb}`}, recortadas por el contorno de sus figuras${vuelta ? ', con una vuelta más alrededor' : ''}.`);
+      $('ts-a').textContent = ra; $('ts-b').textContent = rb;
+      $('ts-cuenta').textContent = `${n === 1 ? '1 roseta' : n + ' rosetas'} y ${R.lista.length} figuras.`;
+    }
     function pintar() {
+      $('ts-piezas').hidden = forma !== 'piezas'; $('ts-rombo').hidden = forma !== 'rombo';
+      if (forma === 'rombo') return pintarRombo();
       const { lista } = piezasMosaico(pat, cols, filas), B = CARAS.bordes(pat), M = CARAS.copias(pat), base = CARAS.tintaDe(pat);
       let o = '', bordes = '', pts = [];
       lista.forEach((t, i) => {
@@ -255,8 +287,11 @@
       $('ts-cuenta').textContent = `${lista.length} piezas${refl ? ` (${lista.filter(t => t.k === 0).length} sin reflejar y ${lista.filter(t => t.k !== 0).length} reflejadas)` : ''}.`;
       $('ts-ley').hidden = !marcar;
     }
+    $('etapa').querySelectorAll('[name="ts-forma"]').forEach(r => { r.checked = r.value === forma; r.onchange = () => { forma = r.value; guardarCorte(); pintar(); }; });
     $('ts-marcar').checked = marcar; $('ts-marcar').onchange = e => { marcar = st.tsM = e.target.checked; guardar(); pintar(); };
-    $('etapa').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; const v = Math.max(1, Math.min(10, (b.dataset.ts === 'c' ? cols : filas) + +b.dataset.d)); if (b.dataset.ts === 'c') cols = st.tsC = v; else filas = st.tsF = v; guardar(); pintar(); };
+    $('ts-vuelta').checked = vuelta; $('ts-vuelta').onchange = e => { vuelta = e.target.checked; guardarCorte(); pintar(); };
+    $('ts-piezas').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; const v = Math.max(1, Math.min(10, (b.dataset.ts === 'c' ? cols : filas) + +b.dataset.d)); if (b.dataset.ts === 'c') cols = st.tsC = v; else filas = st.tsF = v; guardar(); pintar(); };
+    $('ts-rombo').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-rb]'); if (!b) return; const v = Math.max(1, Math.min(6, (b.dataset.rb === 'a' ? ra : rb) + +b.dataset.d)); if (b.dataset.rb === 'a') ra = v; else rb = v; guardarCorte(); pintar(); };
     $('ts-ant').onclick = () => { location.hash = '#e/' + pat.id + '/trazar'; };
     $('ts-sig').onclick = () => { location.hash = '#e/' + pat.id + '/colorear'; };
     pintar();
@@ -264,7 +299,14 @@
   // El mosaico para colorear: cada pieza se dibuja en todas sus copias (todas llevan el mismo número y se pintan a la vez)
   function svgColor(pat, cols, lin, sel, h, aqui) {
     h = h || pat.vistaRep;
-    const { caras } = CARAS.calcular(pat), L = LINEAS[lin] || LINEAS.tinta, D = CARAS.desplazamientos(pat, h * 1.5 + 1.5);
+    const { caras } = CARAS.calcular(pat), L = LINEAS[lin] || LINEAS.tinta, Rc = recorte(pat);
+    // Recortado en rombo (Teselar): solo las figuras de dentro, y sus contornos como líneas
+    if (Rc) {
+      const mismo = d => aqui && Math.abs(aqui.x - d.x) < 1e-6 && Math.abs(aqui.y - d.y) < 1e-6;
+      return Rc.lista.map(t => `<path class="cara${t.i === sel ? (mismo(t.d) ? ' sel aqui' : ' sel') : ''}" data-i="${t.i}" d="M${t.v.map(p => f(p.x) + ' ' + f(-p.y)).join('L')}Z" fill="${cols[t.i] || '#fffdf8'}"/>`).join('')
+        + `<g style="--d-tinta:${L[1]}">${Rc.lista.map(t => el(GEO.poli(t.v, true), 't0')).join('')}</g>`;
+    }
+    const D = CARAS.desplazamientos(pat, h * 1.5 + 1.5);
     let o = `<rect x="${f(-h)}" y="${f(-h)}" width="${f(2 * h)}" height="${f(2 * h)}" fill="none"/>`;
     for (const d of D) caras.forEach((c, i) => {
       if (!cajaVe([c.caja[0] + d.x, c.caja[1] + d.x, c.caja[2] + d.y, c.caja[3] + d.y], h)) return;
@@ -277,14 +319,18 @@
     const st = PP(pat.id), { caras, ngrupos } = CARAS.calcular(pat), H = pat.vistaRep;
     // Teclado: las flechas llevan a la pieza de al lado en esa dirección (una copia concreta, la «aquí»)
     const centro = c => GEO.P(c.v.reduce((s, p) => s + p.x, 0) / c.v.length, c.v.reduce((s, p) => s + p.y, 0) / c.v.length);
-    const CEN = caras.map(centro), DV = CARAS.desplazamientos(pat, H * 1.5 + 1.5);
+    const CEN = caras.map(centro), Rc = recorte(pat), DV = CARAS.desplazamientos(pat, H * 1.5 + 1.5);
+    // Con el recorte en rombo, solo se va a las figuras de dentro
+    const kR = (i, d) => i + '|' + f(d.x) + ',' + f(d.y), SR = Rc && new Set(Rc.lista.map(t => kR(t.i, t.d))), dentroR = (i, d) => !Rc || SR.has(kR(i, d));
+    const DVR = Rc ? [...new Map(Rc.lista.map(t => [f(t.d.x) + ',' + f(t.d.y), t.d])).values()] : DV;
+    const medio = Rc ? GEO.P((Rc.caja[0] + Rc.caja[1]) / 2, (Rc.caja[2] + Rc.caja[3]) / 2) : GEO.P(0, 0), HR = Rc ? 1e9 : H;
     const nav = {
-      inicio() { let m = 1e9, s = -1, a = null; for (const d of DV) CEN.forEach((c, i) => { const r = Math.hypot(c.x + d.x, c.y + d.y); if (r < m) { m = r; s = i; a = d; } }); return [s, a]; },
+      inicio() { let m = 1e9, s = -1, a = null; for (const d of DVR) CEN.forEach((c, i) => { if (!dentroR(i, d)) return; const r = Math.hypot(c.x + d.x - medio.x, c.y + d.y - medio.y); if (r < m) { m = r; s = i; a = d; } }); return [s, a]; },
       vecina(sel, aqui, [dx, dy]) {
         // en pantalla la y va hacia abajo: con «abajo» se busca una y menor
         const yo = GEO.add(CEN[sel], aqui); let mejor = null, d0 = 1e9;
-        for (const d of DV) CEN.forEach((c, i) => {
-          const x = c.x + d.x, y = c.y + d.y; if (Math.abs(x) > H || Math.abs(y) > H || (i === sel && Math.abs(d.x - aqui.x) < 1e-6 && Math.abs(d.y - aqui.y) < 1e-6)) return;
+        for (const d of DVR) CEN.forEach((c, i) => {
+          const x = c.x + d.x, y = c.y + d.y; if (Math.abs(x) > HR || Math.abs(y) > HR || !dentroR(i, d) || (i === sel && Math.abs(d.x - aqui.x) < 1e-6 && Math.abs(d.y - aqui.y) < 1e-6)) return;
           const ex = x - yo.x, ey = -(y - yo.y), a = ex * dx + ey * dy; if (a <= 1e-6) return;
           const lat = Math.abs(ex * dy - ey * dx); if (lat > a * 1.2) return;
           const s = a + 2 * lat; if (s < d0) { d0 = s; mejor = [i, d]; }
@@ -296,13 +342,13 @@
       cont: $('etapa'), st, prefs: EST, guardar, caras, ngrupos, nombre: pat.nombre,
       app: { nombre: 'Rosetas', web: 'indalo-apps.github.io/rosetas' },
       textos: { todo: 'el mosaico entero', pinta: 'Pinta el mosaico', pintada: 'Mosaico pintado' },
-      aria: `Mosaico para colorear: ${caras.length} piezas distintas, que se repiten. Toca una pieza para pintarla con el color elegido; se pinta en todas sus copias. Con el teclado, flechas para ir a la pieza de al lado e Intro para pintarla.`,
+      aria: `Mosaico para colorear${Rc ? `, recortado en rombo con ${Rc.centros.length === 1 ? 'una roseta' : Rc.centros.length + ' rosetas'}` : ''}: ${caras.length} piezas distintas, que se repiten. Toca una pieza para pintarla con el color elegido; se pinta en todas sus copias. Con el teclado, flechas para ir a la pieza de al lado e Intro para pintarla.`,
       svg: (cols, lin, sel, aqui) => svgColor(pat, cols, lin, sel, 0, aqui),
-      vb: () => vb(H),
-      imagen: () => ({ cuerpo: svgColor(pat, st.colores, st.lineas, -1, H), vb: vb(H), nombre: `mosaico-${pat.id}.png` }),
+      vb: () => Rc ? vbCaja(Rc.caja) : vb(H),
+      imagen: () => ({ cuerpo: svgColor(pat, st.colores, st.lineas, -1, H), vb: Rc ? vbCaja(Rc.caja) : vb(H), nombre: `mosaico-${pat.id}.png` }),
       papel: '#e/' + pat.id + '/papel',
       nav, otroColor: true,
-      mini: cols => `<svg viewBox="${vb(H * 0.7)}" aria-hidden="true" focusable="false">${svgColor(pat, cols, st.lineas, -1, H * 0.7)}</svg>`
+      mini: cols => `<svg viewBox="${Rc ? vbCaja(Rc.caja) : vb(H * 0.7)}" aria-hidden="true" focusable="false">${svgColor(pat, cols, st.lineas, -1, H * 0.7)}</svg>`
     });
   }
 
