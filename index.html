@@ -7,7 +7,7 @@
   Rosetas · Mosaicos islámicos con regla y compás (a partir de los Tutorial Packs de Samira Mian)
   © 2026 Carlos Moreno Otto. Todos los derechos reservados.
 -->
-<meta name="app-version" content="1.12">
+<meta name="app-version" content="1.13">
 <meta name="theme-color" content="#1e5a4f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#13171d" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2206,6 +2206,10 @@ DIBUJO.colorear = function (o) {
   let teclas = null; addEventListener('keydown', e => teclas && teclas(e));
 
   // ---------- 2 · Teselar: la pieza repetida, columnas × filas ----------
+  // Mosaicos rápidos (1.13): 1 × 1, 2 × 2, 3 × 3 y 4 × 4 piezas, en Teselar y en «En papel»
+  const RAPIDO = [1, 2, 3, 4];
+  // Si las filas van al tresbolillo (cada una avanza media pieza), «n × n» pone las filas que lo hacen tan alto como ancho
+  const filasRap = (pat, n) => { const r = piezasMosaico(pat, 1, 1), k = r.sx / r.sy; return k > 1.3 ? Math.round(n * k) : n; };
   // Cada pieza del mosaico es una copia (la pieza o su reflejo) desplazada. Se eligen las que tienen el centro dentro de
   // un rectángulo de columnas × filas, con el paso horizontal y vertical de la red de la pieza.
   function piezasMosaico(pat, cols, filas) {
@@ -2257,6 +2261,9 @@ DIBUJO.colorear = function (o) {
                 <div><span id="ts-cl">Columnas</span><div class="paso"><button data-ts="c" data-d="-1" aria-label="Una columna menos">−</button><output id="ts-c" aria-labelledby="ts-cl" aria-live="polite"></output><button data-ts="c" data-d="1" aria-label="Una columna más">+</button></div></div>
                 <div><span id="ts-rl">Filas</span><div class="paso"><button data-ts="r" data-d="-1" aria-label="Una fila menos">−</button><output id="ts-r" aria-labelledby="ts-rl" aria-live="polite"></output><button data-ts="r" data-d="1" aria-label="Una fila más">+</button></div></div>
               </div>
+              <p style="margin:8px 0 4px" id="ts-rap-l">Rápido</p>
+              <div class="ops" role="group" aria-labelledby="ts-rap-l" id="ts-rap">${RAPIDO.map(n => `<button data-n="${n}" aria-label="${n} × ${n}: ${n} ${n === 1 ? 'columna' : 'columnas'} y ${filasRap(pat, n)} ${filasRap(pat, n) === 1 ? 'fila' : 'filas'}">${n} × ${n}</button>`).join('')}</div>
+              ${filasRap(pat, 2) !== 2 ? `<p class="muted" style="margin:4px 0 0">Aquí las filas van al tresbolillo (cada una avanza media pieza): «2 × 2» pone 2 columnas y ${filasRap(pat, 2)} filas, para que salga tan alto como ancho.</p>` : ''}
               <label class="fila mt"><input type="checkbox" id="ts-marcar"> Marcar las piezas</label>
               <ul class="ts-ley" id="ts-ley"></ul>
             </div>
@@ -2320,6 +2327,7 @@ DIBUJO.colorear = function (o) {
       const modTxt = !marcar || modulo === 'pieza' ? '' : modulo === 'minimo' ? `${nU} módulos (${nR} reflejados)` : `${nU} bloques`;
       dib.setAttribute('aria-label', `${pat.nombre}: ${lista.length} piezas repetidas, ${cols} columnas por ${filas} filas${refl ? ', alternando la pieza y su reflejo' : ''}${modTxt ? `; marcados ${modTxt}` : ''}${gi ? `; girado ${textoGiro(gi)}` : ''}.`);
       $('ts-c').textContent = cols; $('ts-r').textContent = filas;
+      $('ts-rap').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === cols && filas === filasRap(pat, cols)));
       $('ts-cuenta').textContent = modTxt ? `${modTxt} en ${piezasTxt}.` : `${piezasTxt}.`;
       $('ts-mod-txt').textContent = modulo === 'pieza' ? notaMod : MD[modulo].texto;
       // Leyenda según lo que se marca
@@ -2338,6 +2346,7 @@ DIBUJO.colorear = function (o) {
     $('ts-marcar').checked = marcar; $('ts-marcar').onchange = e => { marcar = st.tsM = e.target.checked; guardar(); pintar(); };
     $('ts-vuelta').checked = vuelta; $('ts-vuelta').onchange = e => { vuelta = e.target.checked; guardarCorte(); pintar(); };
     $('ts-piezas').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-ts]'); if (!b) return; const v = Math.max(1, Math.min(10, (b.dataset.ts === 'c' ? cols : filas) + +b.dataset.d)); if (b.dataset.ts === 'c') cols = st.tsC = v; else filas = st.tsF = v; guardar(); pintar(); };
+    $('ts-rap').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = +b.dataset.n; cols = st.tsC = n; filas = st.tsF = filasRap(pat, n); guardar(); pintar(); };
     $('ts-rombo').querySelector('.ex-rep').onclick = e => { const b = e.target.closest('[data-rb]'); if (!b) return; const v = Math.max(1, Math.min(6, (b.dataset.rb === 'a' ? ra : rb) + +b.dataset.d)); if (b.dataset.rb === 'a') ra = v; else rb = v; guardarCorte(); pintar(); };
     enlazarGiro('ts-giro', pat, () => pintar());
     $('ts-ant').onclick = () => { location.hash = '#e/' + pat.id + '/trazar'; };
@@ -2411,13 +2420,13 @@ DIBUJO.colorear = function (o) {
   const RED = {}, red = pat => RED[pat.id] || (RED[pat.id] = piezasMosaico(pat, 1, 1));
   // Tamaño de la pieza: por el radio (cm), por el lado (cm), por las columnas que caben a lo ancho o la más grande que quepa
   const MODOS = { radio: 'Radio', lado: 'Lado', columnas: 'Columnas', hoja: 'La más grande' };
-  const tamPieza = pat => { const st = PP(pat.id), t = st.tam; return t && MODOS[t.modo] ? t : { modo: 'radio', v: +st.radioMos || pat.radio }; };
+  const tamPieza = pat => { const st = PP(pat.id), t = st.tam; return t && (MODOS[t.modo] || t.modo === 'mos') ? t : { modo: 'radio', v: +st.radioMos || pat.radio }; };
   function medidas(pat) {
     const P = papelElegido(), { w, h, m } = DIBUJO.tamPapel(P), uw = Math.max(0, w - 2 * m), uh = Math.max(0, h - 2 * m), Rmax = Math.min(uw, uh) / 2 / pat.vista;
     // Sin elegir nada: el radio de Samira Mian, o menos si así no cabe la pieza en el papel
     const t = PP(pat.id).tam || PP(pat.id).radioMos ? tamPieza(pat) : { modo: 'radio', v: Math.max(0.5, Math.min(pat.radio, Math.floor(Rmax * 2) / 2)), auto: true };
     const v = +t.v || 0, { sx, sy } = red(pat);
-    let R = t.modo === 'lado' ? v / ladosPieza(pat)[0] : t.modo === 'columnas' ? uw / (Math.max(1, Math.round(v)) * sx) : t.modo === 'hoja' ? Rmax : v;
+    let R = t.modo === 'lado' ? v / ladosPieza(pat)[0] : t.modo === 'columnas' ? uw / (Math.max(1, Math.round(v)) * sx) : t.modo === 'hoja' ? Rmax : t.modo === 'mos' ? (c => Math.min(uw / (c[1] - c[0]), uh / (c[3] - c[2])))(bloqueNxN(pat, nDe(t)).caja) : v;
     if (!(R > 0)) R = pat.radio;
     R = Math.min(60, Math.max(0.3, R));
     return { w, h, m, R, Rmax, t, cabe: R <= Rmax + 1e-9, cols: Math.floor(uw / (R * sx) + 1e-9), filas: Math.floor(uh / (R * sy) + 1e-9), ok: Rmax > 0.3 && uw > 1 && uh > 1, cx: w / 2, cy: h / 2, P };
@@ -2433,7 +2442,27 @@ DIBUJO.colorear = function (o) {
     return [GEO.P(a.x + dx * t0, a.y + dy * t0), GEO.P(a.x + dx * t1, a.y + dy * t1)];
   }
   // Tramos del mosaico en cm sobre el papel (tinta y bordes de las piezas), dentro del margen
+  // Mosaico de n × n piezas (las mismas que en Teselar), en radios y ya girado: tinta, bordes y su caja
+  const BLQ = {};
+  function bloqueNxN(pat, n) {
+    const g = giroDe(pat), k = pat.id + '|' + n + '|' + g; if (BLQ[k]) return BLQ[k];
+    const { lista } = piezasMosaico(pat, n, filasRap(pat, n)), B = CARAS.bordes(pat), Mc = CARAS.copias(pat), base = CARAS.tintaDe(pat), tinta = [], bordes = [], pts = [];
+    lista.forEach(t => {
+      const mueve = q => girar(GEO.add(CARAS.aplica(Mc[t.k], q), t.d), g);
+      base.forEach(([a, b]) => tinta.push([mueve(a), mueve(b)]));
+      const bv = B[t.k].v.map(q => girar(GEO.add(q, t.d), g)); pts.push(...bv);
+      bv.forEach((q, i) => bordes.push([q, bv[(i + 1) % bv.length]]));
+    });
+    return (BLQ[k] = { tinta, bordes, caja: cajaPts(pts), piezas: lista.length });
+  }
+  const nDe = t => Math.max(1, Math.min(RAPIDO[RAPIDO.length - 1], Math.round(+t.v || 1)));
   function mosaicoPapel(pat, M, Rm) {
+    if (M.t.modo === 'mos') {
+      // Solo las n × n piezas, centradas en el papel
+      const Bq = bloqueNxN(pat, nDe(M.t)), [a0, a1, b0, b1] = Bq.caja, mx = (a0 + a1) / 2, my = (b0 + b1) / 2;
+      const aCm = q => GEO.P(M.w / 2 + (q.x - mx) * Rm, M.h / 2 - (q.y - my) * Rm), cm2 = ([a, b]) => [aCm(a), aCm(b)];
+      return { tinta: Bq.tinta.map(cm2), bordes: Bq.bordes.map(cm2) };
+    }
     const x0 = M.m, x1 = M.w - M.m, y0 = M.m, y1 = M.h - M.m, cx = M.w / 2, cy = M.h / 2;
     const g = giroDe(pat), aCm = q => { q = girar(q, g); return GEO.P(cx + q.x * Rm, cy - q.y * Rm); }, D = CARAS.desplazamientos(pat, Math.hypot(M.w, M.h) / 2 / Rm + 2);
     const tinta = [], bordes = [], base = CARAS.motivo(pat), bv = CARAS.bordes(pat).flatMap(CARAS.segsDe);
@@ -2499,6 +2528,7 @@ DIBUJO.colorear = function (o) {
           ${DIBUJO.tarjetaPapel()}
           <section class="tarj"><h2 style="margin-top:0">Tamaño de la pieza</h2>
             <p style="margin:0 0 4px">Elegir por</p><div class="ops" role="group" aria-label="Elegir el tamaño de la pieza por" id="pt">${Object.entries(MODOS).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
+            <p style="margin:12px 0 4px" id="pn-l">O que quepa justo un mosaico de</p><div class="ops" role="group" aria-labelledby="pn-l" id="pn">${RAPIDO.map(n => `<button data-n="${n}" aria-label="${n} × ${n} piezas">${n} × ${n}</button>`).join('')}</div>
             <label class="campo mt" id="pv-f"><span id="pv-l"></span><input type="number" id="pv" inputmode="decimal"></label>
             <p id="pt-txt" style="margin:8px 0 0"></p>
             <div class="aviso" id="pt-aviso" hidden><p style="margin:0" id="pt-aviso-t"></p><div class="ops mt"><button id="pt-max">Usar la más grande que quepa</button></div></div>
@@ -2506,7 +2536,7 @@ DIBUJO.colorear = function (o) {
             <div class="ops mt"><button id="pt-sm">Usar el radio de Samira Mian</button></div>
           </section>
           <section class="tarj"><h2 style="margin-top:0">Medidas para dibujarla</h2><ul class="medidas" id="lista"></ul></section>
-          ${DIBUJO.tarjetaPlantilla([['lapiz', 'Líneas de lápiz de la pieza'], ['dibujo', 'Pieza terminada en gris'], ['mosaico', 'Mosaico repetido']], '', '<div id="pmos"><p class="muted" style="margin:8px 0 0">La plantilla llena tu hoja con la pieza repetida, del tamaño elegido; el borde de cada pieza va a rayas finas.</p>' + controlGiro('pt-giro') + '</div>')}
+          ${DIBUJO.tarjetaPlantilla([['lapiz', 'Líneas de lápiz de la pieza'], ['dibujo', 'Pieza terminada en gris'], ['mosaico', 'Mosaico repetido']], '', '<div id="pmos"><p class="muted" id="pmos-t" style="margin:8px 0 0">La plantilla llena tu hoja con la pieza repetida, del tamaño elegido; el borde de cada pieza va a rayas finas.</p>' + controlGiro('pt-giro') + '</div>')}
         </div>
         <div class="lienzo" style="order:1"><div class="papel-vista" id="vista"></div></div>
       </div>`;
@@ -2517,13 +2547,14 @@ DIBUJO.colorear = function (o) {
     const valorEn = (modo, M) => modo === 'radio' ? +M.R.toFixed(1) : modo === 'lado' ? +(M.R * LADOS[0]).toFixed(1) : modo === 'columnas' ? Math.max(1, M.cols) : 0;
     const campoTam = () => {
       const M = medidas(pat), t = M.t, col = t.modo === 'columnas';
-      $('pv-f').hidden = t.modo === 'hoja';
+      $('pv-f').hidden = t.modo === 'hoja' || t.modo === 'mos';
       $('pv-l').textContent = t.modo === 'radio' ? 'Radio de la circunferencia (cm)' : t.modo === 'lado' ? (LADOS.length > 1 ? `Lado corto del ${pat.pieza} (cm)` : `Lado del ${pat.pieza} (cm)`) : 'Piezas a lo ancho del papel (columnas)';
       Object.assign($('pv'), col ? { min: 1, max: 40, step: 1 } : { min: 0.5, max: 60, step: 0.1 });
       $('pv').value = t.modo === 'hoja' ? '' : col ? Math.max(1, Math.round(+t.v || 1)) : +(+t.v || valorEn(t.modo, M)).toFixed(1);
     };
     $('pt').onclick = e => { const b = e.target.closest('button'); if (!b) return; const M = medidas(pat); ponerTam(b.dataset.v, valorEn(b.dataset.v, M)); campoTam(); pintar(); };
     $('pv').oninput = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); if (!isNaN(v) && v > 0) { ponerTam(medidas(pat).t.modo, v); pintar(); } };
+    $('pn').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; ponerTam('mos', +b.dataset.n); que = st.plantilla = 'mosaico'; guardar(); campoTam(); pintar(); };
     $('pt-max').onclick = () => { ponerTam('hoja', 0); campoTam(); pintar(); $('pt').querySelector('[data-v="hoja"]').focus(); };
     $('pt-sm').onclick = () => { ponerTam('radio', pat.radio); campoTam(); pintar(); };
     campoTam();
@@ -2536,13 +2567,17 @@ DIBUJO.colorear = function (o) {
       DIBUJO.pintarPapel(Q);
       $('pq').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === que));
       $('pmos').hidden = que !== 'mosaico';
+      $('pmos-t').textContent = M.t.modo === 'mos' ? `La plantilla lleva solo ${(n => n === 1 ? 'la pieza' : `las ${n} piezas`)(bloqueNxN(pat, nDe(M.t)).piezas)} del mosaico de ${nDe(M.t)} × ${nDe(M.t)}, centradas en tu hoja; el borde de cada pieza va a rayas finas.` : 'La plantilla llena tu hoja con la pieza repetida, del tamaño elegido; el borde de cada pieza va a rayas finas.';
       const mos = que === 'mosaico', Rd = M.R, ok = M.ok;
       $('pt').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === M.t.modo));
-      $('pt-txt').textContent = ok ? `Radio ${cm(M.R)} · ${LADOS.map((l, i) => (LADOS.length > 1 ? (i ? 'lado largo ' : 'lado corto ') : 'lado ') + cm(l * M.R)).join(' · ')}. ${M.cols && M.filas ? `En tu papel caben unas ${M.cols} ${M.cols === 1 ? 'columna' : 'columnas'} y ${M.filas} ${M.filas === 1 ? 'fila' : 'filas'} de piezas.` : 'En tu papel no cabe ni una pieza entera.'}` : '';
+      const nn = M.t.modo === 'mos' ? nDe(M.t) : 0, Bq = nn && bloqueNxN(pat, nn), tamB = Bq ? [(Bq.caja[1] - Bq.caja[0]) * M.R, (Bq.caja[3] - Bq.caja[2]) * M.R] : null;
+      $('pn').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === nn));
+      $('pt-txt').textContent = ok ? `${nn ? `Mosaico de ${nn} × ${nn} (${Bq.piezas === 1 ? '1 pieza' : Bq.piezas + ' piezas'}): ${cm(tamB[0]).replace(' cm', '')} × ${cm(tamB[1])}. ` : ''}Radio ${cm(M.R)} · ${LADOS.map((l, i) => (LADOS.length > 1 ? (i ? 'lado largo ' : 'lado corto ') : 'lado ') + cm(l * M.R)).join(' · ')}. ${M.cols && M.filas ? `En tu papel caben unas ${M.cols} ${M.cols === 1 ? 'columna' : 'columnas'} y ${M.filas} ${M.filas === 1 ? 'fila' : 'filas'} de piezas.` : 'En tu papel no cabe ni una pieza entera.'}` : '';
       $('pt-aviso').hidden = !ok || M.cabe;
       $('pt-aviso-t').textContent = `⚠️ La pieza entera no cabe en este papel: como mucho, radio ${cm(M.Rmax)}. La plantilla del mosaico sí se puede hacer.`;
       $('lista').innerHTML = ok ? [
         ['Papel', `${cm(M.w).replace(' cm', '')} × ${cm(M.h)}`],
+        ...(mos && nn ? [[`Mosaico de ${nn} × ${nn}`, `${cm(tamB[0]).replace(' cm', '')} × ${cm(tamB[1])}`], ['Mosaico: desde el borde izquierdo', cm((M.w - tamB[0]) / 2)], ['Mosaico: desde el borde de arriba', cm((M.h - tamB[1]) / 2)]] : []),
         [mos ? 'Radio de la circunferencia de cada pieza' : 'Radio de la circunferencia de partida', cm(Rd)],
         ...(mos ? [] : [['Centro: desde el borde izquierdo', cm(M.cx)], ['Centro: desde el borde de arriba', cm(M.cy)]]),
         ...LADOS.map((l, i) => [nombreLado(pat, i, LADOS.length), cm(l * Rd)]),
@@ -2552,7 +2587,7 @@ DIBUJO.colorear = function (o) {
       $('pdf').disabled = !puede; DIBUJO.avisoA4(M, puede);
       // Vista del papel a escala
       const g = ok && !mos ? capasPapel(pat, que) : '';
-      $('vista').innerHTML = DIBUJO.vistaPapel(M, `Vista del papel ${Q.p === 'medida' ? 'a medida' : Q.p}, ${mos ? `con el mosaico repetido${giroDe(pat) ? `, girado ${textoGiro(giroDe(pat))}` : ''}; radio de cada pieza ${cm(Rd)}` : `con la circunferencia de radio ${cm(M.R)}`}`, s => {
+      $('vista').innerHTML = DIBUJO.vistaPapel(M, `Vista del papel ${Q.p === 'medida' ? 'a medida' : Q.p}, ${mos ? `con ${nn ? `un mosaico de ${nn} × ${nn} (${Bq.piezas === 1 ? '1 pieza' : Bq.piezas + ' piezas'})` : 'el mosaico repetido'}${giroDe(pat) ? `, girado ${textoGiro(giroDe(pat))}` : ''}; radio de cada pieza ${cm(Rd)}` : `con la circunferencia de radio ${cm(M.R)}`}`, s => {
         const cx = M.cx * s, cy = M.cy * s, R = M.R * s;
         if (ok && mos) { const T = mosaicoPapel(pat, M, Rd), ln = (r, a) => `<line x1="${f(r[0].x * s)}" y1="${f(r[0].y * s)}" x2="${f(r[1].x * s)}" y2="${f(r[1].y * s)}" ${a}/>`; return T.bordes.map(r => ln(r, 'stroke="#c9c2b6" stroke-width=".6" stroke-dasharray="2 2"')).join('') + T.tinta.map(r => ln(r, 'stroke="#1f1d1a" stroke-width="1.1" stroke-linecap="round"')).join(''); }
         if (!ok) return '';
@@ -2573,8 +2608,8 @@ DIBUJO.colorear = function (o) {
       else { (ps[0].cons || []).forEach(e => poner(e, 0.8, 0.15)); CARAS.segsDe(pat.borde).forEach(([a, b]) => doc.linea(X(a), Y(a), X(b), Y(b), 0.6, 0.15, [1.5, 1.5])); ps.forEach(p => (p.tinta || []).forEach(e => poner(e, 0.6, 0.35))); }
       doc.linea(M.cx - 0.3, M.cy, M.cx + 0.3, M.cy, 0, 0.3); doc.linea(M.cx, M.cy - 0.3, M.cx, M.cy + 0.3, 0, 0.3);
     }
-    const titulo = M => que === 'mosaico' ? `${pat.nombre} · mosaico, radio de la pieza ${cm(M.R)} · Rosetas (Samira Mian, ${pat.pack})` : `${pat.nombre} · radio ${cm(M.R)} · Rosetas (Samira Mian, ${pat.pack})`;
-    const nombre = M => `${que === 'mosaico' ? 'mosaico' : 'pieza'}-${pat.id}-${M.P.p}`;
+    const titulo = M => que === 'mosaico' ? `${pat.nombre} · mosaico${M.t.modo === 'mos' ? ` de ${nDe(M.t)} × ${nDe(M.t)}` : ''}, radio de la pieza ${cm(M.R)} · Rosetas (Samira Mian, ${pat.pack})` : `${pat.nombre} · radio ${cm(M.R)} · Rosetas (Samira Mian, ${pat.pack})`;
+    const nombre = M => `${que === 'mosaico' ? 'mosaico' + (M.t.modo === 'mos' ? `-${nDe(M.t)}x${nDe(M.t)}` : '') : 'pieza'}-${pat.id}-${M.P.p}`;
     const hacer = async a4 => {
       const M = medidas(pat);
       if (que !== 'mosaico' && !M.cabe) { $('pdf-msg').textContent = 'La pieza no cabe en este papel.'; return; }
@@ -2601,6 +2636,7 @@ DIBUJO.colorear = function (o) {
   const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   const VERSION=(q('meta[name="app-version"]')||{}).content||'dev';
   const NOVEDADES=[
+    ["1.13",["🔲 Mosaicos rápidos: en Teselar, los botones 1 × 1, 2 × 2, 3 × 3 y 4 × 4 ponen las columnas y las filas de una vez (si las filas van al tresbolillo, las que lo hacen tan alto como ancho)","📏 En papel: «O que quepa justo un mosaico de 2 × 2» (o 1 × 1, 3 × 3, 4 × 4) calcula el tamaño de la pieza para tu papel, da la medida del mosaico y dónde empezarlo, y la plantilla lleva solo esas piezas, centradas"]],
     ["1.12",["🔄 Girar el mosaico: en Teselar y en «En papel» (de 15° en 15°, un cuarto de vuelta o recto). El mismo giro sale en Colorear, en la imagen y en la plantilla del mosaico; con el teclado, las flechas siguen yendo a la pieza de al lado en la pantalla"]],
     ["1.11",["🧩 Teselar › Módulo, en todos los patrones: la pieza del pack, el bloque que se repite sin girarlo ni darle la vuelta (la pieza y su reflejo, o en el Magreb el cuadrado en punta, media pieza) y el módulo mínimo (en Shah Jahan y Karakhanid media pieza; en los demás un triángulo), con sus copias reflejadas rayadas"]],
     ["1.10",["✂️ Teselar en rombo: elige rosetas en rombo y el mosaico sale recortado por el contorno de sus figuras, como en los cuadros; Colorear y la imagen salen también así."]],

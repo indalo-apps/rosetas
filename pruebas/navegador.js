@@ -70,6 +70,17 @@ async function axe(p, donde) {
         await p.click('#pt-giro [data-g="0"]'); await p.goto(URL0 + `#e/${id}/teselar`); await p.waitForTimeout(100);
         const g0 = await p.$eval('#dib', d => !d.innerHTML.includes('<g transform="rotate('));
         if (!(gt && gv === '90°' && /girado 90° a la derecha/.test(ga) && gc && gp === '90°' && g0)) fallo(`${id}: Girar el mosaico no se aplica igual (${gt} ${gv} ${gc} ${gp} ${g0} «${ga}»)`); else ok++;
+        // 1.13 · Mosaicos rápidos: 2 × 2 en Teselar; en «En papel», que quepa justo un 2 × 2 (solo sus piezas, centradas)
+        await p.click('#ts-rap [data-n="2"]'); await p.waitForTimeout(30);
+        const rc = await p.textContent('#ts-c'), rr = await p.textContent('#ts-r'), rp = await p.getAttribute('#ts-rap [data-n="2"]', 'aria-pressed');
+        await p.goto(URL0 + `#e/${id}/papel`); await p.waitForTimeout(150);
+        await p.click('#pn [data-n="2"]'); await p.waitForTimeout(50);
+        const pt = await p.textContent('#pt-txt'), pl = await p.textContent('#lista'), pp = await p.getAttribute('#pn [data-n="2"]', 'aria-pressed'), oc2 = await p.isHidden('#pv-f');
+        const dentro = await p.evaluate(() => { const v = document.querySelector('#vista svg'); if (!v) return false; const ls = [...v.querySelectorAll('line[stroke-dasharray="2 2"]')]; return ls.length > 0; });
+        if (!(rc === '2' && +rr >= 2 && rp === 'true' && /^Mosaico de 2 × 2 \(\d+ piezas\): [\d,]+ × [\d,]+ cm/.test(pt) && /Mosaico de 2 × 2/.test(pl) && pp === 'true' && oc2 && dentro)) fallo(`${id}: mosaico rápido 2 × 2 mal (${rc}×${rr} ${rp} ${pp} ${oc2} «${pt.slice(0, 60)}»)`); else ok++;
+        if (id === IDS[0]) await axe(p, `${id}/papel 2 × 2 (${nombre})`);
+        await p.click('#pt [data-v="radio"]'); await p.goto(URL0 + `#e/${id}/teselar`); await p.waitForTimeout(100);
+        await p.click('#ts-rap [data-n="3"]');
         // 1.10 · Rosetas en rombo: figuras recortadas, más al subir, Colorear igual y vuelta a piezas
         await p.check('[name="ts-forma"][value="rombo"]'); await p.waitForTimeout(50);
         const r0 = await p.$$eval('#dib .t0', x => x.length), c0 = await p.textContent('#ts-cuenta'), oc = await p.isHidden('#ts-piezas');
