@@ -13,11 +13,12 @@ Código común de las apps de dibujo geométrico de indalo-apps (Estrellas y Ros
 | `pdf.js` | `PDFS`: PDF vectorial sin librerías, con varias páginas y recortes (hojas A4) |
 | `dibujo.js` | `DIBUJO`: SVG de los pasos, guardar imagen, compartir, dibujo fijo en el móvil, pantalla encendida, zoom, «Tu papel», vista del papel, plantilla en PDF y en hojas A4 |
 | `paletas.js` | `PALETAS` en grupos (históricas, de Mosaicos, sencillas) y `LINEAS` |
+| `vecinas.js` | `VECINAS` (1.1): piezas vecinas, cuántos colores hacen falta, reparto sin choques y «Arreglar choques» (también en node, para las pruebas) |
 | `colorear.js` | `DIBUJO.colorear(o)`: toda la etapa Colorear; «Otro color» solo si la app lo pide (`otroColor`) |
 | `dibujo.css` | estilos de todo lo anterior |
 | `dialogos.html` | la ventana «Otro color» (la incluyen las apps que la usan) |
 
-En `src/plantilla.html` de cada app: `dibujo.css` después de `base.css`; `geometria.js` antes de los patrones; `acuarela.js`, `pdf.js`, `dibujo.js`, `paletas.js` y `colorear.js` antes de `app.js`.
+En `src/plantilla.html` de cada app: `dibujo.css` después de `base.css`; `geometria.js` antes de los patrones; `acuarela.js`, `pdf.js`, `dibujo.js`, `paletas.js`, `vecinas.js` y `colorear.js` antes de `app.js`. Para colorear un mosaico, la app pasa `vecinas` (las piezas que tocan cada una, también a través del borde de la pieza); si no, se calculan por lados iguales.
 
 ## Cómo se cambia
 

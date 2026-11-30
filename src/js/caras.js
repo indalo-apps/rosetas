@@ -61,7 +61,7 @@ const CARAS = (function () {
     }
     const ang = (u, v) => Math.atan2(pts[v].y - pts[u].y, pts[v].x - pts[u].x);
     for (const [u, l] of vec) l.sort((p, q) => ang(u, p) - ang(u, q));
-    const visto = new Set(), caras = [];
+    const visto = new Set(), caras = [], lado = new Map(), todas = [];
     for (const [u0, l0] of vec) for (const v0 of l0) {
       if (visto.has(u0 + '>' + v0)) continue;
       const ciclo = []; let u = u0, v = v0, guard = 0;
@@ -74,9 +74,24 @@ const CARAS = (function () {
       for (let k = 0; k < ciclo.length; k++) { const p = pts[ciclo[k]], q = pts[ciclo[(k + 1) % ciclo.length]], cr = G.crs(p, q); A += cr / 2; per += G.dist(p, q); cx += (p.x + q.x) * cr; cy += (p.y + q.y) * cr; }
       if (A < 1e-7) continue;
       const c = G.P(cx / (6 * A), cy / (6 * A)), [s, t] = enBase(pat, c);
+      // Para las vecinas: cada lado (u > v) recuerda su cara y cada cara, la copia de referencia que le corresponde
+      const ks = Math.floor(s + 0.5 + 1e-7), kt = Math.floor(t + 0.5 + 1e-7), F = { c, ref: null, red: G.sub(c, G.add(G.mul(pat.rep.v1, ks), G.mul(pat.rep.v2, kt))) };
+      todas.push(F); ciclo.forEach((a, k) => lado.set(a + '>' + ciclo[(k + 1) % ciclo.length], F));
       // Solo la copia de la pieza de referencia (medio abierto: [-½, ½) en cada dirección)
-      if (s < -0.5 - 1e-7 || s >= 0.5 - 1e-7 || t < -0.5 - 1e-7 || t >= 0.5 - 1e-7) continue;
-      caras.push({ v: ciclo.map(i => pts[i]), A, per, c });
+      if (ks !== 0 || kt !== 0) continue;
+      F.ref = { v: ciclo.map(i => pts[i]), A, per, c }; caras.push(F.ref);
+    }
+    // Piezas vecinas (comparten un lado), también a través del borde de la pieza: cada copia se lleva a la suya.
+    // Una pieza puede tocar su propia copia (entonces es vecina de sí misma). Solo cuentan los lados lejos del borde de la zona calculada.
+    const clave = p => Math.round(p.x * 1e4) + ',' + Math.round(p.y * 1e4), REF = new Map();
+    for (const x of caras) REF.set(clave(x.c), x);
+    const refDe = F => F.ref || REF.get(clave(F.red)) || caras.find(x => G.dist(x.c, F.red) < 1e-6) || null;
+    caras.forEach(x => { x.vecS = new Set(); });
+    for (const [k, F] of lado) {
+      const [u, v] = k.split('>').map(Number); if (u > v) continue;
+      const H = lado.get(v + '>' + u); if (!H || G.len(G.mul(G.add(pts[u], pts[v]), 0.5)) > alcance * 0.6) continue;
+      const a = refDe(F), b = refDe(H); if (!a || !b) continue;
+      a.vecS.add(b); b.vecS.add(a);
     }
     // Quitar vértices en línea recta (para contar lados) y agrupar piezas iguales
     const grupos = new Map();
@@ -90,6 +105,7 @@ const CARAS = (function () {
     // Orden para el teclado: del centro hacia fuera y en el sentido de las agujas del reloj desde arriba
     caras.forEach(c => { c.r = G.len(c.c); c.th = (Math.PI / 2 - Math.atan2(c.c.y, c.c.x) + 4 * Math.PI) % (2 * Math.PI); });
     caras.sort((a, b) => Math.round(a.r * 40) - Math.round(b.r * 40) || a.th - b.th);
+    caras.forEach(x => { x.vec = [...x.vecS].map(y => caras.indexOf(y)).sort((p, q) => p - q); delete x.vecS; });
     const res = { caras, ngrupos: grupos.size };
     cache[pat.id] = res; return res;
   }

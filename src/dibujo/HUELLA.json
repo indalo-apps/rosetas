@@ -1,16 +1,17 @@
 {
- "version": "1.0",
+ "version": "1.1",
  "fuente": "estrellas",
  "archivos": {
-  "LEEME.md": "a4f0029c5a42e88e",
+  "LEEME.md": "387a600cc9feacb1",
   "acuarela.js": "817050c69e87d50b",
-  "colorear.js": "6b26fd0d2bef38b8",
+  "colorear.js": "2b817be958c76f3c",
   "dialogos.html": "623f433c100d180f",
-  "dibujo.css": "86e42251ca60a25b",
+  "dibujo.css": "b8008ef17bc1ba4b",
   "dibujo.js": "38c50579d654431c",
   "geometria.js": "15710333e7457ec1",
   "paletas.js": "39b860b61ccf0e6e",
   "pdf.js": "97e246b953467dbe",
+  "vecinas.js": "ffc701d3063fbda6",
   "kit-dibujo.js": "3185da951db50931"
  }
 }

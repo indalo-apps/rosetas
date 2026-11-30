@@ -142,6 +142,25 @@ async function axe(p, donde) {
         const copias = await p.evaluate(() => { const i = document.querySelector('#dib path.cara').dataset.i, l = [...document.querySelectorAll(`#dib path.cara[data-i="${i}"]`)]; return [l.length, new Set(l.map(x => x.getAttribute('fill'))).size]; });
         if (!(copias[0] > 1 && copias[1] === 1)) fallo(`${id}: la pieza no se pinta en todas sus copias (${copias})`); else ok++;
         await p.click('#desh'); if (await p.getAttribute('#dib path.cara', 'fill') !== antes) fallo(`${id}: Deshacer no devuelve el color`); else ok++;
+        // Piezas vecinas (kit 1.1): cada paleta dice si cumple; con la paleta, ningún choque que se pueda evitar;
+        // «No dejar» no pinta una pieza del color de una vecina; «Arreglar choques» los quita
+        if (tema === 'light' && (id === IDS[0] || id === 'samarcanda' || id === 'el-cairo')) {
+          const est = await p.$$eval('#paletas button .pal-est', x => x.map(b => b.textContent));
+          if (!(est.length >= 23 && est.every(t => /Cumple|Falta/.test(t)) && /hacen falta al menos \d/.test(await p.textContent('#vec-nota')))) fallo(`${id}: las paletas no dicen si cumplen (${est.slice(0, 3)})`); else ok++;
+          await p.click('#paletas button[data-p="0"]');
+          const vec = () => p.evaluate(i => { const pat = PATRONES.find(x => x.id === i), { caras } = CARAS.calcular(pat), pv = caras.map(c => c.vec), cols = {}; document.querySelectorAll('#dib path.cara').forEach(x => cols[x.dataset.i] = x.getAttribute('fill')); const U = VECINAS.unidades(caras, pv, 'familia'); return VECINAS.choques(cols, pv).filter(([a, b]) => U.de[a] !== U.de[b]).length; }, id);
+          if (await vec()) fallo(`${id}: la paleta deja piezas vecinas del mismo color`); else ok++;
+          await p.click('#vec-modo [data-m="no"]');
+          const bloq = await p.evaluate(async () => { const n = document.querySelectorAll('#muestras button').length; for (let k = 0; k < n; k++) { document.querySelectorAll('#muestras button')[k].click(); await new Promise(r => setTimeout(r, 20)); const x = document.querySelector('#dib path.cara'), a = x.getAttribute('fill'); x.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise(r => setTimeout(r, 20)); if (/No se ha pintado/.test(document.getElementById('vec-msg').textContent)) return [document.querySelector('#dib path.cara').getAttribute('fill') === a, document.querySelectorAll('#muestras button.choca').length, document.querySelectorAll('#dib .m-choque').length]; } return null; });
+          if (!(bloq && bloq[0] && bloq[1] >= 1 && bloq[2] >= 1)) fallo(`${id}: «No dejar» pinta igual o no tacha ni marca (${bloq})`); else ok++;
+          await p.click('#vec-modo [data-m="permitir"]'); await p.uncheck('#igual');
+          await p.evaluate(() => { const l = [...document.querySelectorAll('#dib path.cara')]; for (const x of l.slice(0, 12)) x.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+          await p.check('#igual'); await p.click('#vec-modo [data-m="avisar"]'); await p.click('#arreglar');
+          const tras = await vec(), msg = await p.textContent('#vec-msg');
+          if (tras || !/Ya no hay|no hay nada|piezas iguales que se tocan/.test(msg)) fallo(`${id}: «Arreglar choques» deja ${tras} choques (${msg})`); else ok++;
+          await axe(p, `${id}/colorear con choques (${nombre})`);
+          await p.click('#borrar');
+        }
       }
       if (et === 'trazar' && tema === 'light' && nombre === 'ordenador') {
         // 1.6: medidas en cada paso, con la figura de partida en el papel en el paso 1

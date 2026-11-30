@@ -156,5 +156,46 @@ for (const pat of PAT) {
   const sam = PAT.find(p => p.id === 'samarcanda'), ts = CARAS.tintaDe(sam), ms = muestras(ts);
   for (const o of [MODULOS.giro(180), MODULOS.espejo(0), MODULOS.espejo(90)]) comprobar(ms.some(p => !sobre(ts, CARAS.aplica(o, p))), 'Samarcanda: la pieza tiene una simetría y el módulo mínimo sería más pequeño');
 }
+// ---- Piezas vecinas y colores sin choques (kit 1.1) ----
+{
+  const V = require('../src/dibujo/vecinas.js'), fs = require('fs'), ctx = {};
+  new Function('ctx', fs.readFileSync(__dirname + '/../src/dibujo/paletas.js', 'utf8') + ';ctx.PALETAS = PALETAS;')(ctx);
+  new Function('ctx', fs.readFileSync(__dirname + '/../src/dibujo/acuarela.js', 'utf8') + ';ctx.ACUARELA = ACUARELA;')(ctx);
+  const par = (a, b) => a !== b && Math.abs(ctx.ACUARELA.claridad(a) - ctx.ACUARELA.claridad(b)) < 15;
+  for (const pat of PAT) {
+    const n = pat.id, { caras } = CARAS.calcular(pat), pv = caras.map(c => c.vec);
+    // Vecinas de ida y vuelta, y que de verdad comparten un lado (en alguna copia del mosaico)
+    comprobar(pv.every((l, i) => l.length && l.every(j => pv[j].includes(i))), `${n}: las piezas vecinas no son de ida y vuelta o hay una pieza sin vecinas`);
+    const D = CARAS.desplazamientos(pat, 4), solapan = (a, b, c, e) => { const u = G.sub(b, a), L = G.len(u), dl = q => Math.abs(G.crs(u, G.sub(q, a))) / L, t = q => G.dot(G.sub(q, a), u) / L / L; return dl(c) < 1e-6 && dl(e) < 1e-6 && Math.min(1, Math.max(t(c), t(e))) - Math.max(0, Math.min(t(c), t(e))) > 1e-6; };
+    const comparte = (i, j) => { const A = caras[i].v; return D.some(d => { const B = caras[j].v.map(q => G.add(q, d)); return A.some((a, x) => B.some((b, y) => solapan(a, A[(x + 1) % A.length], b, B[(y + 1) % B.length]))); }); };
+    comprobar(pv.every((l, i) => l.every(j => comparte(i, j))), `${n}: dos piezas «vecinas» no comparten ningún lado`);
+    for (const regla of ['familia', 'vecinas']) {
+      const U = V.unidades(caras, pv, regla), m = V.minimo(U);
+      comprobar(m.exacto && m.k >= 2 && m.k <= 6, `${n}/${regla}: no se sabe cuántos colores hacen falta (${m.k})`);
+      comprobar(!V.repartir(U, ['#000000', '#111111', '#222222', '#333333', '#444444', '#555555'].slice(0, m.k - 1)), `${n}/${regla}: se reparte con menos colores del mínimo`);
+      // Cada paleta con colores suficientes: reparto sin ningún choque (salvo los que no se pueden evitar)
+      for (const P of ctx.PALETAS) {
+        const cs = [...new Set(P.c.map(x => x[1]))]; if (cs.length < m.k) continue;
+        const r = V.repartir(U, cs, { parecido: par, estricto: true }) || V.repartir(U, cs);
+        comprobar(!!r, `${n}/${regla}: la paleta ${P.n} no reparte sin choques`); if (!r) continue;
+        const cols = {}; caras.forEach((c, i) => cols[i] = r[U.de[i]]);
+        const ch = V.choques(cols, pv).filter(([i, j]) => U.de[i] !== U.de[j]);
+        comprobar(!ch.length, `${n}/${regla}: la paleta ${P.n} deja ${ch.length} choques`);
+      }
+      // «Arreglar choques» en un coloreado al azar con los colores justos: no queda ninguno y cambia menos de la mitad
+      const cs = ['#20304a', '#e8dcc0', '#b0462c', '#7a9a6a', '#d9a520', '#5a2a4a'].slice(0, Math.max(m.k, 3)), cols = {};
+      let s = 11; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      const r0 = V.repartir(U, cs); caras.forEach((c, i) => cols[i] = r0[U.de[i]]);
+      const toc = [...new Set(caras.map((c, i) => U.de[i]))].filter(() => az() < 0.25), mal1 = new Set(toc);
+      caras.forEach((c, i) => { if (mal1.has(U.de[i])) { const j = pv[i].find(q => U.de[q] !== U.de[i]); if (j !== undefined) cols[i] = cols[j]; } });
+      const R = V.arreglar(cols, pv, i => U.de[i], cs, par), quedan = R.quedan.filter(([i, j]) => U.de[i] !== U.de[j]);
+      comprobar(!quedan.length, `${n}/${regla}: «Arreglar choques» deja ${quedan.length} choques`);
+      const nu = new Set(R.cambiados.map(i => U.de[i])).size;
+      comprobar(nu <= Math.max(2, 2 * toc.length), `${n}/${regla}: «Arreglar choques» cambia demasiadas familias (${nu}; se estropearon ${toc.length})`);
+    }
+  }
+  const sam = PAT.find(p => p.id === 'samarcanda'), Us = V.unidades(CARAS.calcular(sam).caras, CARAS.calcular(sam).caras.map(c => c.vec), 'familia');
+  comprobar(Us.juntas.length > 0 && Us.inevitables.length > 0, 'Samarcanda: deberían salir piezas iguales que se tocan');
+}
 console.log(`${ok} comprobaciones bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

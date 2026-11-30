@@ -7,7 +7,7 @@
   Rosetas · Mosaicos islámicos con regla y compás (a partir de los Tutorial Packs de Samira Mian)
   © 2026 Carlos Moreno Otto. Todos los derechos reservados.
 -->
-<meta name="app-version" content="1.13">
+<meta name="app-version" content="1.14">
 <meta name="theme-color" content="#1e5a4f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#13171d" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -213,6 +213,16 @@ label.fila{cursor:pointer}
 .pal-tira{display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid rgba(0,0,0,.3)}
 .pal-tira i{flex:1}
 .paletas button[aria-pressed="true"] .pal-n::after{content:" ✓"}
+/* Piezas vecinas (kit 1.1): lo que cumple cada paleta, choques y piezas cambiadas (por forma y grosor, no solo por color) */
+.pal-est{font-size:calc(12px * var(--esc))}
+.paletas button.corta{border-style:dashed}
+.vec-nota{font-size:calc(14px * var(--esc))}
+.dib .m-claro,.dib .m-choque,.dib .m-cambio{fill:none;pointer-events:none;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.dib .m-claro{stroke:#fff;stroke-width:7px}
+.dib .m-choque{stroke:#111;stroke-width:4px;stroke-dasharray:8 5}
+.dib .m-cambio{stroke:#111;stroke-width:3.5px;stroke-dasharray:1 6;stroke-linecap:round}
+.muestras button.choca{text-decoration:line-through;text-decoration-thickness:2px}
+.muestras button.choca i{background-image:linear-gradient(to top right,transparent calc(50% - 2px),var(--ink) calc(50% - 2px),var(--ink) calc(50% + 2px),transparent calc(50% + 2px)) !important}
 .pinturas{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
 .pinturas li{display:flex;align-items:center;gap:8px;font-size:calc(14px * var(--esc))}
 .pinturas i{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.25);flex:none}
@@ -1190,7 +1200,7 @@ const CARAS = (function () {
     }
     const ang = (u, v) => Math.atan2(pts[v].y - pts[u].y, pts[v].x - pts[u].x);
     for (const [u, l] of vec) l.sort((p, q) => ang(u, p) - ang(u, q));
-    const visto = new Set(), caras = [];
+    const visto = new Set(), caras = [], lado = new Map(), todas = [];
     for (const [u0, l0] of vec) for (const v0 of l0) {
       if (visto.has(u0 + '>' + v0)) continue;
       const ciclo = []; let u = u0, v = v0, guard = 0;
@@ -1203,9 +1213,24 @@ const CARAS = (function () {
       for (let k = 0; k < ciclo.length; k++) { const p = pts[ciclo[k]], q = pts[ciclo[(k + 1) % ciclo.length]], cr = G.crs(p, q); A += cr / 2; per += G.dist(p, q); cx += (p.x + q.x) * cr; cy += (p.y + q.y) * cr; }
       if (A < 1e-7) continue;
       const c = G.P(cx / (6 * A), cy / (6 * A)), [s, t] = enBase(pat, c);
+      // Para las vecinas: cada lado (u > v) recuerda su cara y cada cara, la copia de referencia que le corresponde
+      const ks = Math.floor(s + 0.5 + 1e-7), kt = Math.floor(t + 0.5 + 1e-7), F = { c, ref: null, red: G.sub(c, G.add(G.mul(pat.rep.v1, ks), G.mul(pat.rep.v2, kt))) };
+      todas.push(F); ciclo.forEach((a, k) => lado.set(a + '>' + ciclo[(k + 1) % ciclo.length], F));
       // Solo la copia de la pieza de referencia (medio abierto: [-½, ½) en cada dirección)
-      if (s < -0.5 - 1e-7 || s >= 0.5 - 1e-7 || t < -0.5 - 1e-7 || t >= 0.5 - 1e-7) continue;
-      caras.push({ v: ciclo.map(i => pts[i]), A, per, c });
+      if (ks !== 0 || kt !== 0) continue;
+      F.ref = { v: ciclo.map(i => pts[i]), A, per, c }; caras.push(F.ref);
+    }
+    // Piezas vecinas (comparten un lado), también a través del borde de la pieza: cada copia se lleva a la suya.
+    // Una pieza puede tocar su propia copia (entonces es vecina de sí misma). Solo cuentan los lados lejos del borde de la zona calculada.
+    const clave = p => Math.round(p.x * 1e4) + ',' + Math.round(p.y * 1e4), REF = new Map();
+    for (const x of caras) REF.set(clave(x.c), x);
+    const refDe = F => F.ref || REF.get(clave(F.red)) || caras.find(x => G.dist(x.c, F.red) < 1e-6) || null;
+    caras.forEach(x => { x.vecS = new Set(); });
+    for (const [k, F] of lado) {
+      const [u, v] = k.split('>').map(Number); if (u > v) continue;
+      const H = lado.get(v + '>' + u); if (!H || G.len(G.mul(G.add(pts[u], pts[v]), 0.5)) > alcance * 0.6) continue;
+      const a = refDe(F), b = refDe(H); if (!a || !b) continue;
+      a.vecS.add(b); b.vecS.add(a);
     }
     // Quitar vértices en línea recta (para contar lados) y agrupar piezas iguales
     const grupos = new Map();
@@ -1219,6 +1244,7 @@ const CARAS = (function () {
     // Orden para el teclado: del centro hacia fuera y en el sentido de las agujas del reloj desde arriba
     caras.forEach(c => { c.r = G.len(c.c); c.th = (Math.PI / 2 - Math.atan2(c.c.y, c.c.x) + 4 * Math.PI) % (2 * Math.PI); });
     caras.sort((a, b) => Math.round(a.r * 40) - Math.round(b.r * 40) || a.th - b.th);
+    caras.forEach(x => { x.vec = [...x.vecS].map(y => caras.indexOf(y)).sort((p, q) => p - q); delete x.vecS; });
     const res = { caras, ngrupos: grupos.size };
     cache[pat.id] = res; return res;
   }
@@ -1765,6 +1791,132 @@ const PALETAS = [
 // Colores de las líneas del dibujo terminado
 const LINEAS = { tinta: ['Negras', '#1f1d1a'], blanca: ['Blancas', '#ffffff'], oro: ['Doradas', '#b8902f'] };
 if (typeof module !== 'undefined') module.exports = { GRUPOS_PAL, PALETAS, LINEAS };
+/* ===== Kit de dibujo · piezas vecinas y colores sin choques (© 2026 Carlos Moreno Otto) =====
+   «Dos piezas que se tocan no van del mismo color» (la regla del alicatado).
+   pv[i] son las piezas que tocan la pieza i (comparten un lado). Si i está en pv[i], la pieza toca su propia copia
+   (en un mosaico, todas las copias llevan el mismo color): ese choque no se puede evitar.
+     VECINAS.deLados(caras)                 vecinas por lados iguales (si la app no da las suyas)
+     VECINAS.unidades(caras, pv, regla)     lo que se pinta de un color: cada familia de piezas iguales ('familia')
+                                            o, si piezas iguales se tocan, la familia partida en trozos que no se tocan ('vecinas')
+     VECINAS.minimo(U)                      cuántos colores hacen falta como mínimo (k) y si es exacto
+     VECINAS.repartir(U, colores, o)        un color por unidad sin choques (o.parecido: colores que no deben tocarse)
+     VECINAS.choques(cols, pv)              parejas de piezas vecinas del mismo color
+     VECINAS.arreglar(cols, pv, bloque, colores, parecido)   cambia los menos posibles para quitar los choques
+   También en node, para las pruebas. */
+const VECINAS = (function () {
+  const PASOS = 6000;
+  function deLados(caras) {
+    const k = p => p.x.toFixed(4) + ',' + p.y.toFixed(4), lados = new Map(), pv = caras.map(() => new Set());
+    caras.forEach((x, n) => x.v.forEach((p, i) => { const e = [k(p), k(x.v[(i + 1) % x.v.length])].sort().join('|'); (lados.get(e) || lados.set(e, []).get(e)).push(n); }));
+    for (const l of lados.values()) for (const a of l) for (const b of l) if (a !== b) pv[a].add(b);
+    return pv.map(s => [...s]);
+  }
+  // Colorear un grafo pequeño (DSATUR con vuelta atrás). nodos: lista; ady: Sets; prefs(n, usados) → colores a probar en orden;
+  // vale(n, c, asig) → si el color c es posible. Devuelve la asignación o null (sin solución o demasiados pasos).
+  function buscar(nodos, ady, prefs, vale, orden) {
+    const asig = new Map(); let pasos = 0;
+    const sat = n => new Set([...ady[n]].filter(m => asig.has(m)).map(m => asig.get(m))).size;
+    function sig() {
+      let mejor = null, bs = -1, bg = -1, bo = 1e9;
+      for (const n of nodos) { if (asig.has(n)) continue; const s = sat(n), g = ady[n].size, o = orden(n); if (s > bs || (s === bs && (o < bo || (o === bo && g > bg)))) { mejor = n; bs = s; bg = g; bo = o; } }
+      return mejor;
+    }
+    function r() {
+      if (++pasos > PASOS) return false;
+      const n = sig(); if (n === null) return true;
+      for (const c of prefs(n, asig)) { if (!vale(n, c, asig)) continue; asig.set(n, c); if (r()) return true; if (pasos > PASOS) return false; asig.delete(n); }
+      return false;
+    }
+    const ok = r(); buscar.cortado = !ok && pasos > PASOS;
+    return ok ? asig : null;
+  }
+  // Partir un conjunto de piezas en trozos sin dos vecinas en el mismo trozo (coloreado voraz)
+  function trozos(lista, pv) {
+    const t = new Map(), en = new Set(lista);
+    for (const i of [...lista].sort((a, b) => pv[b].length - pv[a].length)) {
+      const usados = new Set(pv[i].filter(j => j !== i && en.has(j) && t.has(j)).map(j => t.get(j)));
+      let c = 0; while (usados.has(c)) c++; t.set(i, c);
+    }
+    return t;
+  }
+  function unidades(caras, pv, regla) {
+    const fam = new Map(); caras.forEach((c, i) => (fam.get(c.g) || fam.set(c.g, []).get(c.g)).push(i));
+    const de = [], piezas = [], juntas = [];
+    for (const [g, l] of fam) {
+      const tocan = l.some(i => pv[i].some(j => j !== i && caras[j].g === g));
+      if (tocan) juntas.push(g);
+      if (tocan && regla === 'vecinas') {
+        const t = trozos(l, pv), m = Math.max(...t.values()) + 1, base = piezas.length;
+        for (let k = 0; k < m; k++) piezas.push([]);
+        for (const i of l) { de[i] = base + t.get(i); piezas[de[i]].push(i); }
+      } else { const u = piezas.length; piezas.push(l.slice()); for (const i of l) de[i] = u; }
+    }
+    const n = piezas.length, ady = piezas.map(() => new Set()), area = piezas.map(l => l.reduce((s, i) => s + (caras[i].A || 0), 0));
+    // Choques que no se pueden evitar: una pieza que toca su copia y, con la regla de la familia, dos piezas iguales que se tocan
+    const inevitables = [];
+    pv.forEach((l, i) => l.forEach(j => { if (j < i) return; if (j === i || de[i] === de[j]) inevitables.push([i, j]); else { ady[de[i]].add(de[j]); ady[de[j]].add(de[i]); } }));
+    const g = piezas.map(l => caras[l[0]].g);
+    return { de, piezas, n, ady, area, g, juntas, inevitables, copia: pv.some((l, i) => l.includes(i)) };
+  }
+  function minimo(U) {
+    const nodos = [...Array(U.n).keys()];
+    for (let k = 1; k <= U.n; k++) {
+      const r = buscar(nodos, U.ady, (n, asig) => [...Array(Math.min(k, Math.max(-1, ...asig.values()) + 2)).keys()], (n, c, asig) => ![...U.ady[n]].some(m => asig.get(m) === c), n => -U.area[n]);
+      if (r) return { k, exacto: true };
+      // Demasiados pasos: se da el número del reparto voraz (puede sobrar alguno)
+      if (buscar.cortado) { const t = trozos(nodos, nodos.map(n => [...U.ady[n]])); return { k: Math.max(k, Math.max(...t.values()) + 1), exacto: false }; }
+    }
+    return { k: U.n, exacto: true };
+  }
+  // Un color por unidad, de las piezas más grandes a las más pequeñas, sin que dos unidades que se tocan lleven el mismo
+  // (con o.parecido, tampoco colores parecidos). Entre los posibles, el menos usado; si empatan, el primero de la lista.
+  function repartir(U, colores, o = {}) {
+    const nodos = [...Array(U.n).keys()], cs = [...new Set(colores)], par = o.parecido || (() => false);
+    const pos = new Map(cs.map((c, i) => [c, i]));
+    const prefs = (n, asig) => { const usos = new Map(cs.map(c => [c, 0])); for (const c of asig.values()) usos.set(c, usos.get(c) + 1); return [...cs].sort((a, b) => usos.get(a) - usos.get(b) || pos.get(a) - pos.get(b)); };
+    const vale = (n, c, asig) => ![...U.ady[n]].some(m => asig.has(m) && (asig.get(m) === c || (o.estricto && par(asig.get(m), c))));
+    const r = buscar(nodos, U.ady, prefs, vale, n => -U.area[n]);
+    return r ? nodos.map(n => r.get(n)) : null;
+  }
+  function choques(cols, pv) {
+    const L = [];
+    pv.forEach((l, i) => l.forEach(j => { if (j > i && cols[i] && cols[i] === cols[j]) L.push([i, j]); }));
+    return L;
+  }
+  // Quitar choques cambiando de color los menos bloques posibles (un bloque: lo que se pinta a la vez).
+  // 1) Reparación local: el bloque que más choca pasa al color con menos choques (sin colores parecidos si se puede).
+  // 2) Si quedan choques, una búsqueda que deja a cada bloque su color si puede. Se queda la que cambia menos.
+  function arreglar(cols, pv, bloque, colores, parecido) {
+    const B = new Map(); pv.forEach((l, i) => { if (!cols[i]) return; const b = bloque(i); (B.get(b) || B.set(b, []).get(b)).push(i); });
+    const nodos = [...B.keys()], ady = new Map(), color = new Map();
+    for (const b of nodos) { ady.set(b, new Set()); const c = B.get(b).map(i => cols[i]); color.set(b, c.every(x => x === c[0]) ? c[0] : null); }
+    for (const b of nodos) for (const i of B.get(b)) for (const j of pv[i]) { const bj = bloque(j); if (bj !== b && cols[j] && B.has(bj)) ady.get(b).add(bj); }
+    const cs = [...new Set(colores.concat([...color.values()].filter(Boolean)))], par = parecido || (() => false);
+    const final = asig => { const nuevo = Array.isArray(cols) ? cols.slice() : { ...cols }, cam = []; for (const b of nodos) { const c = asig.get(b); if (c && c !== color.get(b)) { cam.push(b); for (const i of B.get(b)) nuevo[i] = c; } } return { cols: nuevo, cambiados: cam.flatMap(b => B.get(b)), quedan: choques(nuevo, pv), n: cam.length }; };
+    // 1) reparación local
+    const a1 = new Map(nodos.map(b => [b, color.get(b) || cols[B.get(b)[0]]]));
+    const coste = (b, c) => { let k = 0; for (const m of ady.get(b)) { const d = a1.get(m); if (d === c) k += 10; else if (par(d, c)) k += 1; } return k; };
+    const malos = () => nodos.filter(b => [...ady.get(b)].some(m => a1.get(m) === a1.get(b)));
+    const tabu = new Map();
+    for (let it = 0; it < 30 * nodos.length + 50; it++) {
+      const L = malos(); if (!L.length) break;
+      // el que más choca; si empatan, el que menos piezas tiene y el que ya se ha cambiado
+      L.sort((x, y) => coste(y, a1.get(y)) - coste(x, a1.get(x)) || (a1.get(x) !== color.get(x) ? -1 : 0) - (a1.get(y) !== color.get(y) ? -1 : 0) || B.get(x).length - B.get(y).length);
+      const b = L.find(x => (tabu.get(x) || -1) < it) || L[0];
+      let mc = null, mk = 1e9; for (const c of cs) { if (c === a1.get(b)) continue; const k = coste(b, c) + (c === color.get(b) ? -0.5 : 0); if (k < mk) { mk = k; mc = c; } }
+      if (mc === null) break; a1.set(b, mc); tabu.set(b, it + 2);
+    }
+    const r1 = final(a1);
+    if (!r1.quedan.length) return r1;
+    // 2) búsqueda completa
+    const prefs = b => { const l = cs.filter(c => c !== color.get(b)); return color.get(b) ? [color.get(b), ...l] : l; };
+    const r = buscar(nodos, Object.fromEntries([...ady]), prefs, (b, c, asig) => ![...ady.get(b)].some(m => asig.get(m) === c), b => (color.get(b) ? 1 : 0));
+    const r2 = r && final(r);
+    return r2 && r2.quedan.length < r1.quedan.length ? r2 : r1;
+  }
+  return { deLados, unidades, minimo, repartir, choques, arreglar };
+})();
+if (typeof module !== 'undefined') module.exports = VECINAS;
 /* ===== Kit de dibujo · la etapa Colorear (© 2026 Carlos Moreno Otto) =====
    Paletas en grupos que pintan todo el dibujo (y cambian los colores de sitio), retocar pieza a pieza, cartas de acuarela,
    «Con qué pintar» y la lista de la compra, color de las líneas, deshacer, teclado, zoom, guardar la imagen y, si la app
@@ -1779,18 +1931,30 @@ if (typeof module !== 'undefined') module.exports = { GRUPOS_PAL, PALETAS, LINEA
      imagen()             { cuerpo, vb, nombre, trazo } para «Guardar imagen»
      papel                enlace de «Siguiente: en papel»
      nav                  (opcional) { inicio(), vecina(sel, aqui, [dx, dy]) } para ir con las flechas a la pieza de al lado
+     vecinas              (opcional) vecinas[i]: piezas que tocan la i, también en otras copias del mosaico (si no, por lados iguales)
      otroColor, mini(cols) (opcional) el botón «Otro color» y la miniatura de cada opción
      masOpciones, alPintar (opcional) html al principio de «Más opciones» y lo que hacer cada vez que se repinta
+   Piezas vecinas (kit 1.1): las paletas dicen si cumplen «dos piezas que se tocan no llevan el mismo color» y reparten
+   sus colores sin choques; «Completar» añade los colores que faltan; al retocar, Permitir / Avisar / No dejar (prefs.vecinas),
+   pincel con los colores que chocan tachados, «Ver choques» y «Arreglar choques». Ver vecinas.js.
    Devuelve { pintar, deseleccionar }. */
 DIBUJO.colorear = function (o) {
   const $ = id => document.getElementById(id), { esc, anunciar } = DIBUJO;
   const st = o.st, prefs = o.prefs, caras = o.caras, ng = Math.max(1, o.ngrupos || 1), T = o.textos;
   st.colores = st.colores || {};
   let pal = PALETAS[st.paleta] ? st.paleta : 0, sel = -1, aqui = null, deshacer = [];
+  st.extra = st.extra || {}; st.regla = st.regla === 'vecinas' ? 'vecinas' : 'familia';
+  const PV = o.vecinas || VECINAS.deLados(caras);
+  // Colores parecidos: con poca diferencia de claridad (L* < 15) no se distinguen bien en el papel
+  const parecido = (a, b) => a !== b && Math.abs(ACUARELA.claridad(a) - ACUARELA.claridad(b)) < 15;
+  const UC = {}, U = () => UC[st.regla] || (UC[st.regla] = VECINAS.unidades(caras, PV, st.regla));
+  const MC = {}, minimo = () => MC[st.regla] || (MC[st.regla] = VECINAS.minimo(U()));
+  const modo = () => ['permitir', 'avisar', 'no'].includes(prefs.vecinas) ? prefs.vecinas : 'avisar';
+  let marca = new Set(), cambio = new Set(), verChoques = false;
   const carta = () => (CARTAS[prefs.carta] ? prefs.carta : '');
   const aPintura = h => { const r = ACUARELA.pintura(carta(), h); return r ? r[0][3].toLowerCase() : h; };
   // Colores del pincel: los de la paleta o, con una marca elegida, toda su carta de claro a oscuro
-  const pincel = () => carta() ? ACUARELA.ordenada(carta()).map(c => [ACUARELA.nombre(c), c[3].toLowerCase()]) : PALETAS[pal].c;
+  const pincel = () => carta() ? ACUARELA.ordenada(carta()).map(c => [ACUARELA.nombre(c), c[3].toLowerCase()]) : PALETAS[pal].c.concat(st.extra[pal] || []);
   let col = st.color || PALETAS[pal].c[1][1];
   const igual = () => st.igual !== false;
   const tira = c => `<span class="pal-tira" aria-hidden="true">${c.map(x => `<i style="background:${x[1]}"></i>`).join('')}</span>`;
@@ -1802,8 +1966,12 @@ DIBUJO.colorear = function (o) {
         <div class="panel">
           <section class="tarj"><h2 style="margin-top:0">Paletas</h2>
             <p class="muted" style="margin:0 0 6px">Toca una paleta y se pinta ${T.todo}: el primer color de la tira va a las piezas más grandes y dos piezas que se tocan no llevan el mismo color. Vuelve a tocarla para cambiar los mismos colores de sitio.</p>
-            <div id="paletas">${grupos.map(([g, t], k) => `<p class="grupo-pal" id="gp-${k}">${t}</p><div class="paletas" role="group" aria-labelledby="gp-${k}">${PALETAS.map((p, i) => p.g === g ? `<button data-p="${i}"><span class="pal-n">${esc(p.n)}</span>${tira(p.c)}</button>` : '').join('')}</div>`).join('')}</div>
+            <p class="vec-nota" id="vec-nota" style="margin:0 0 6px"></p>
+            <div id="regla" hidden><p style="margin:0 0 4px" id="h-regla"></p><div class="ops" role="group" aria-labelledby="h-regla"><button data-r="familia">Cada familia, de un color</button><button data-r="vecinas">Que no se toquen</button></div></div>
+            <label class="fila" id="fila-solo" hidden><input type="checkbox" id="solo"> Solo las paletas que cumplen</label>
+            <div id="paletas"></div>
             <p class="muted mt" id="pal-nota" aria-live="polite" style="margin-bottom:0"></p>
+            <div class="ops mt" id="pal-arreglo" hidden><button id="completar"></button><button id="quitar-extra">Quitar los colores añadidos</button></div>
             <details class="mt"><summary>Consejos para elegir los colores</summary><ol class="consejos-color">
               <li>Empieza con un fondo claro, un color dominante y un acento, y repite el dominante siempre en las mismas piezas para que se lea el ritmo del patrón.</li>
               <li>Usa de 3 a 5 colores: la riqueza la pone la geometría.</li>
@@ -1817,7 +1985,11 @@ DIBUJO.colorear = function (o) {
           <section class="tarj"><h3 style="margin-top:0">Retocar pieza a pieza</h3>
             <p class="muted" id="col-estado" aria-live="polite" style="margin:0 0 8px"></p>
             <div class="muestras" role="group" aria-label="Colores del pincel" id="muestras"></div>
-            <label class="fila mt"><input type="checkbox" id="igual"> Pintar a la vez todas las piezas iguales</label>
+            <label class="fila mt"><input type="checkbox" id="igual"> Pintar a la vez todas las piezas iguales<span id="igual-nota"></span></label>
+            <p style="margin:10px 0 4px" id="h-vec">Si dos piezas que se tocan quedan del mismo color:</p>
+            <div class="ops" role="group" aria-labelledby="h-vec" id="vec-modo"><button data-m="permitir">Permitir</button><button data-m="avisar">Avisar</button><button data-m="no">No dejar</button></div>
+            <div class="ops mt"><button id="ver-choques" aria-pressed="false">Ver choques</button><button id="arreglar">🩹 Arreglar choques</button></div>
+            <p class="msg" id="vec-msg" role="status" aria-live="polite"></p>
           </section>
           <section class="tarj"><h3 style="margin-top:0" id="h-carta">Carta de acuarela</h3>
             <div class="ops" role="group" aria-labelledby="h-carta" id="cartas"><button data-cv="">Ninguna</button>${Object.entries(CARTAS).map(([k, v]) => `<button data-cv="${k}">${v.nombre}${k === 'wn' ? ' (W&amp;N)' : ''}</button>`).join('')}</div>
@@ -1848,19 +2020,28 @@ DIBUJO.colorear = function (o) {
   }
   function muestras() {
     $('paletas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.p === pal && Object.keys(st.colores).length > 0));
-    $('pal-nota').textContent = PALETAS[pal].d ? `${PALETAS[pal].n}: ${PALETAS[pal].d}` : '';
     const P = pincel(); if (!P.some(x => x[1] === col)) col = st.color = P[Math.min(1, P.length - 1)][1];
     const caja = $('muestras'), sc = caja.scrollTop;
     caja.classList.toggle('carta', !!carta());
     caja.setAttribute('aria-label', carta() ? 'Colores de la carta ' + CARTAS[carta()].nombre : 'Colores de la paleta ' + PALETAS[pal].n);
-    caja.innerHTML = P.map(([n, h]) => `<button data-c="${h}" aria-pressed="${h === col}"><i style="background:${h}"></i>${esc(n)}</button>`).join('');
+    caja.innerHTML = P.map(([n, h]) => { const x = sel >= 0 && choca(sel, h); return `<button data-c="${h}" aria-pressed="${h === col}"${x ? ` class="choca" aria-label="${esc(n)} (choca con una pieza vecina)"` : ''}><i style="background:${h}"></i>${esc(n)}</button>`; }).join('');
     caja.scrollTop = sc;
     $('lineas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === (st.lineas || 'tinta')));
     $('cartas').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === carta()));
+    $('vec-modo').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === modo()));
+    $('regla').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === st.regla));
+    $('ver-choques').hidden = modo() === 'permitir'; $('ver-choques').setAttribute('aria-pressed', verChoques && modo() !== 'permitir');
+    $('igual-nota').textContent = st.regla === 'vecinas' && U().juntas.length ? ' (las que no se tocan)' : '';
+    notaPaleta();
   }
   function pintar() {
     dib.setAttribute('viewBox', o.vb());
     dib.innerHTML = o.svg(st.colores, st.lineas, sel, aqui); const n = Object.keys(st.colores).length;
+    const todas = verChoques && modo() !== 'permitir' ? new Set(VECINAS.choques(st.colores, PV).flat()) : new Set();
+    // Marcas encima de la pieza: un trazo blanco ancho y otro oscuro a rayas (choque) o a puntos (cambiada), que se ven sobre cualquier color
+    const marcar = (x, c) => { for (const k of [c, 'm-claro']) { const a = x.cloneNode(); a.removeAttribute('data-i'); a.removeAttribute('style'); a.setAttribute('class', k); a.setAttribute('fill', 'none'); a.setAttribute('aria-hidden', 'true'); x.after(a); } };
+    if (marca.size || cambio.size || todas.size) dib.querySelectorAll('.cara[data-i]').forEach(x => { const i = +x.dataset.i; if (marca.has(i) || todas.has(i)) { x.classList.add('choque'); marcar(x, 'm-choque'); } else if (cambio.has(i)) { x.classList.add('cambiada'); marcar(x, 'm-cambio'); } });
+    if (verChoques && modo() !== 'permitir') { const L = VECINAS.choques(st.colores, PV), k = L.length, f = inevitables(L); $('vec-msg').textContent = k ? `${k === 1 ? 'Hay 1 sitio' : `Hay ${k} sitios`} con dos piezas vecinas del mismo color (borde grueso a rayas).${f ? ` ${f === k ? (k === 1 ? 'Es' : 'Son') : `${f} de ellos son`} piezas iguales que se tocan: para evitarlos, elige la regla «Que no se toquen».` : ''}` : 'No hay piezas vecinas del mismo color.'; }
     $('col-estado').textContent = `Pincel: ${nombreDe(col)}. ${n ? `Pintadas ${n} de ${caras.length} piezas.` : 'Aún no has pintado ninguna pieza.'}`; $('desh').disabled = !deshacer.length;
     $('con-que').hidden = !carta();
     if (carta()) {
@@ -1872,47 +2053,112 @@ DIBUJO.colorear = function (o) {
     if (o.alPintar) o.alPintar();
   }
   const recordar = () => { deshacer.push(JSON.stringify(st.colores)); if (deshacer.length > 40) deshacer.shift(); };
+  // Lo que se pinta a la vez al tocar la pieza i: ella sola o, con «todas las iguales», su familia (o el trozo de familia que no se toca)
+  const aLaVez = i => igual() ? U().piezas[U().de[i]] : [i];
+  // Piezas vecinas que quedarían del mismo color si se pinta la i con el color c
+  function chocaCon(i, c) {
+    const A = aLaVez(i), en = new Set(A), L = new Set();
+    for (const k of A) for (const j of PV[k]) if (!en.has(j) && st.colores[j] === c) { L.add(j); L.add(k); }
+    return L;
+  }
+  const choca = (i, c) => chocaCon(i, c).size > 0;
+  // Choques entre piezas que se pintan a la vez (con la regla de la familia, piezas iguales que se tocan)
+  const inevitables = L => igual() ? L.filter(([i, j]) => U().de[i] === U().de[j]).length : 0;
   function pintarPieza(i) {
-    recordar();
-    st.giro = null; const g = caras[i].g; caras.forEach((c, k) => { if (k === i || (igual() && c.g === g)) st.colores[k] = col; });
-    guardar(); pintar();
+    const L = modo() === 'permitir' ? new Set() : chocaCon(i, col);
+    if (L.size && modo() === 'no') {
+      sel = i; aqui = null; marca = L; cambio = new Set();
+      $('vec-msg').textContent = `No se ha pintado: tocaría una pieza vecina pintada de ${nombreDe(col)}. Elige otro color (los que chocan salen tachados) o cambia a «Avisar».`;
+      muestras(); pintar(); anunciar($('vec-msg').textContent); return false;
+    }
+    recordar(); marca = L; cambio = new Set();
+    st.giro = null; aLaVez(i).forEach(k => { st.colores[k] = col; });
+    $('vec-msg').textContent = L.size ? `Ojo: la pieza toca otra pintada de ${nombreDe(col)} (borde grueso a rayas). Puedes dejarla así, deshacer o pulsar «Arreglar choques».` : (verChoques ? $('vec-msg').textContent : '');
+    guardar(); pintar(); if (L.size) anunciar($('vec-msg').textContent); return true;
   }
 
-  // ---- Repartir los colores de una paleta por los grupos de piezas iguales (de Rosetas y Mosaicos) ----
-  // Cada grupo un color, de las piezas más grandes a las más pequeñas, procurando que dos grupos que se tocan no lleven el mismo.
-  const vecinos = (function () {
-    const k = p => p.x.toFixed(4) + ',' + p.y.toFixed(4), lados = new Map(), area = [], vec = [];
-    caras.forEach(x => { area[x.g] = (area[x.g] || 0) + x.A; vec[x.g] = vec[x.g] || new Set(); x.v.forEach((p, i) => { const q = x.v[(i + 1) % x.v.length], e = [k(p), k(q)].sort().join('|'); (lados.get(e) || lados.set(e, []).get(e)).push(x.g); }); });
-    for (const gs of lados.values()) for (const a of gs) for (const b of gs) if (a !== b) vec[a].add(b);
-    const orden = area.map((A, g) => g).filter(g => area[g] !== undefined).sort((a, b) => area[b] - area[a]);
-    return { vec, orden };
-  })();
-  function porGrupos(c) {
-    const porG = [], usos = c.map(() => 0);
-    for (const g of vecinos.orden) {
-      const cerca = new Set([...vecinos.vec[g]].filter(h => porG[h] !== undefined).map(h => c.indexOf(porG[h])));
-      let i = c.findIndex((x, j) => !cerca.has(j) && usos[j] === Math.min(...usos.filter((u, m) => !cerca.has(m))));
+  // ---- Repartir los colores de una paleta sin que dos piezas que se tocan lleven el mismo (vecinas.js) ----
+  const colsPal = p => PALETAS[p].c.concat(st.extra[p] || []);
+  const unicos = p => [...new Set(colsPal(p).map(x => aPintura(x[1])))];
+  // Reparto voraz por unidades (si la búsqueda no encuentra uno sin choques): el color menos usado entre los que no tienen las vecinas
+  function voraz(c) {
+    const u = U(), porU = [], usos = c.map(() => 0), orden = [...Array(u.n).keys()].sort((a, b) => u.area[b] - u.area[a]);
+    for (const n of orden) {
+      const cerca = new Set([...u.ady[n]].filter(m => porU[m] !== undefined).map(m => c.indexOf(porU[m])));
+      let i = c.findIndex((x, j) => !cerca.has(j) && usos[j] === Math.min(...usos.filter((v, m) => !cerca.has(m))));
       if (i < 0) i = usos.indexOf(Math.min(...usos));
-      porG[g] = c[i]; usos[i]++;
+      porU[n] = c[i]; usos[i]++;
     }
-    return porG;
+    return porU;
   }
-  const colores = porG => { const r = {}; caras.forEach((x, n) => r[n] = aPintura(porG[x.g])); return r; };
-  const conPaleta = c => colores(porGrupos(c));
+  const reparto = (c, estricto) => VECINAS.repartir(U(), c, { parecido, estricto });
+  // Cómo queda cada paleta con este patrón: cumple, cumple con colores parecidos o le faltan colores
+  const EC = {};
+  function estado(p) {
+    const k = [st.regla, carta(), p, JSON.stringify(st.extra[p] || [])].join('|'); if (EC[k]) return EC[k];
+    const c = unicos(p), m = minimo().k;
+    let e;
+    if (c.length < m) e = { t: 'faltan', n: m - c.length };
+    else if (reparto(c, true)) e = { t: 'cumple' };
+    else if (reparto(c, false)) e = { t: 'parecidos' };
+    else e = { t: 'faltan', n: 1 };
+    e.sobran = c.length - m; return (EC[k] = e);
+  }
+  const colores = porU => { const r = {}; caras.forEach((x, n) => r[n] = porU[U().de[n]]); return r; };
+  const repartir = c => { const e = c.length >= minimo().k && (reparto(c, true) || reparto(c, false)); return e || voraz(c); };
+  const conPaleta = p => colores(repartos(p)[0]);
   // Los repartos distintos de los colores de una paleta: primero en el orden de la paleta, luego alternando claros y oscuros,
-  // los giros de ese orden y el resto de órdenes en un orden fijo. Se quitan los que se verían igual.
+  // los giros de ese orden y unos cuantos órdenes más (siempre los mismos). Se quitan los que se verían igual.
   const REP = {};
   function repartos(p) {
-    if (REP[p]) return REP[p];
-    const base = PALETAS[p].c.map(c => c[1]), cl = [...PALETAS[p].c].sort((a, b) => ACUARELA.claridad(b[1]) - ACUARELA.claridad(a[1])).map(c => c[1]);
+    const clave = [st.regla, carta(), p, JSON.stringify(st.extra[p] || [])].join('|'); if (REP[clave]) return REP[clave];
+    const base = unicos(p), cl = [...base].sort((a, b) => ACUARELA.claridad(b) - ACUARELA.claridad(a)), e = estado(p);
     const alt = []; for (let i = 0, j = cl.length - 1; i <= j; i++, j--) { alt.push(cl[i]); if (i !== j) alt.push(cl[j]); }
-    const perms = [], per = (a, r) => { if (!r.length) { perms.push(a); return; } r.forEach((x, i) => per(a.concat(x), r.slice(0, i).concat(r.slice(i + 1)))); };
-    per([], base);
     let s = 7 + p * 131; const azar = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const giros = alt.map((_, i) => alt.slice(i).concat(alt.slice(0, i))), resto = perms.map(a => [azar(), a]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    const giros = alt.map((_, i) => alt.slice(i).concat(alt.slice(0, i))), mas = [];
+    for (let i = 0; i < 12; i++) mas.push(base.map(x => [azar(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]));
+    const una = c => (e.t === 'cumple' && reparto(c, true)) || (e.t !== 'faltan' && reparto(c, false)) || voraz(c);
     const vistos = new Set(), L = [];
-    for (const a of [base].concat(giros, resto)) { const g = porGrupos(a), clave = g.join(); if (!vistos.has(clave)) { vistos.add(clave); L.push(g); } }
-    return (REP[p] = L);
+    for (const a of [base].concat(giros, mas)) { const g = una(a), k = g.join(); if (!vistos.has(k)) { vistos.add(k); L.push(g); } }
+    return (REP[clave] = L);
+  }
+  // ---- La lista de paletas, con lo que cumple cada una ----
+  const ESTADO = { cumple: '✓ Cumple', parecidos: '✓ Cumple, pero con colores muy parecidos' };
+  const textoEstado = e => ESTADO[e.t] || `✗ ${e.n === 1 ? 'Falta 1 color' : `Faltan ${e.n} colores`}`;
+  const rango = e => ({ cumple: 0, parecidos: 1 }[e.t] ?? 2);
+  function listaPaletas() {
+    const solo = prefs.soloCumplen && PALETAS.some((x, i) => estado(i).t === 'faltan');
+    $('paletas').innerHTML = grupos.map(([g, t], k) => {
+      const l = PALETAS.map((x, i) => i).filter(i => PALETAS[i].g === g && !(solo && estado(i).t === 'faltan'))
+        .sort((a, b) => rango(estado(a)) - rango(estado(b)) || estado(a).sobran - estado(b).sobran || a - b);
+      return l.length ? `<p class="grupo-pal" id="gp-${k}">${t}</p><div class="paletas" role="group" aria-labelledby="gp-${k}">${l.map(i => { const e = estado(i); return `<button data-p="${i}"${e.t === 'faltan' ? ' class="corta"' : ''}><span class="pal-n">${esc(PALETAS[i].n)}</span>${tira(colsPal(i))}<span class="pal-est">${textoEstado(e)}</span></button>`; }).join('')}</div>` : '';
+    }).join('');
+    const hay = PALETAS.some((x, i) => estado(i).t === 'faltan');
+    $('fila-solo').hidden = !hay; $('solo').checked = !!prefs.soloCumplen;
+    const m = minimo(), u = U(), fam = UC.familia || VECINAS.unidades(caras, PV, 'familia');
+    $('vec-nota').textContent = `Para que dos piezas que se tocan no lleven el mismo color hacen falta ${m.exacto ? 'al menos' : 'unos'} ${m.k} ${m.k === 1 ? 'color' : 'colores'}.`
+      + (u.copia ? ' Alguna pieza toca su propia copia: ahí siempre habrá dos vecinas del mismo color.' : '');
+    $('regla').hidden = !fam.juntas.length;
+    if (fam.juntas.length) $('h-regla').textContent = `En este patrón hay piezas iguales que se tocan entre sí (${fam.juntas.length === 1 ? '1 familia' : fam.juntas.length + ' familias'}). ¿Qué regla manda? Con «Cada familia, de un color», esas piezas llevan el mismo color aunque se toquen; con «Que no se toquen», la familia se parte y hacen falta más colores.`;
+  }
+  function notaPaleta() {
+    const P = PALETAS[pal], e = estado(pal), ex = (st.extra[pal] || []).length;
+    $('pal-nota').textContent = `${P.n}: ${textoEstado(e).replace(/^[✓✗] /, '').toLowerCase()} con este patrón (${unicos(pal).length} colores${ex ? `, ${ex} ${ex === 1 ? 'añadido' : 'añadidos'}` : ''}).` + (P.d ? ' ' + P.d : '');
+    $('pal-arreglo').hidden = e.t === 'cumple' && !ex;
+    $('completar').hidden = e.t === 'cumple'; $('completar').textContent = e.t === 'faltan' ? '＋ Completar la paleta' : '＋ Añadir un color que se distinga';
+    $('quitar-extra').hidden = !ex;
+  }
+  // Completar: añade, de la carta elegida o de otras paletas (primero las de su grupo), el color que más se distingue en claridad
+  function completar() {
+    const g = PALETAS[pal].g, pool = carta() ? ACUARELA.ordenada(carta()).map(c => [ACUARELA.nombre(c), c[3].toLowerCase()]) : PALETAS.filter(x => x.g === g).concat(PALETAS.filter(x => x.g !== g)).flatMap(x => x.c);
+    const extra = (st.extra[pal] || []).slice(); let n = 0;
+    while (n < 6 && estado(pal).t !== 'cumple') {
+      const ya = new Set(colsPal(pal).map(x => aPintura(x[1]))); let mejor = null, d0 = -1;
+      for (const [nm, h] of pool) { const c = aPintura(h); if (ya.has(c)) continue; const d = Math.min(...[...ya].map(x => Math.abs(ACUARELA.claridad(x) - ACUARELA.claridad(c)))); if (d > d0) { d0 = d; mejor = [nm, h]; } }
+      if (!mejor) break; extra.push(mejor); st.extra[pal] = extra.slice(); n++;
+      if (estado(pal).t === 'parecidos' && unicos(pal).length >= minimo().k + 2) break;
+    }
+    return n;
   }
   const pulsada = () => Object.keys(st.colores).length > 0 && st.giro != null;
   function girar(n) {
@@ -1922,17 +2168,19 @@ DIBUJO.colorear = function (o) {
     return L.length;
   }
   // Combinación al azar: pocos colores de la paleta repartidos por grupos de piezas; así aparecen figuras nuevas
+  // Con «Avisar» o «No dejar», sin choques: al menos los colores que hacen falta, en un orden al azar
   function alAzar() {
-    const P = [...new Set(PALETAS[pal].c.map(x => x[1]))], n = Math.min(P.length, 2 + Math.floor(Math.random() * 3));
-    const el = P.sort(() => Math.random() - .5).slice(0, n), porG = []; for (let g = 0; g < ng; g++) porG[g] = el[Math.floor(Math.random() * n)];
+    const P = unicos(pal).sort(() => Math.random() - .5);
+    if (modo() !== 'permitir') { const m = minimo().k, n = Math.min(P.length, Math.max(m, 2 + Math.floor(Math.random() * 3))); return colores(repartir(P.slice(0, n))); }
+    const n = Math.min(P.length, 2 + Math.floor(Math.random() * 3)), el = P.slice(0, n), porG = []; for (let g = 0; g < ng; g++) porG[g] = el[Math.floor(Math.random() * n)];
     if (ng >= 2 && new Set(porG).size < 2) porG[0] = el.find(x => x !== porG[1]) || porG[0];
-    return colores(porG);
+    const r = {}; caras.forEach((x, k) => r[k] = porG[x.g]); return r;
   }
   $('paletas').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const p = +b.dataset.p;
     if (p === pal && pulsada()) { const t = girar(st.giro + 1); anunciar(`Colores de ${PALETAS[pal].n} cambiados de sitio: combinación ${st.giro + 1} de ${t}`); return; }
-    pal = st.paleta = p; col = st.color = aPintura(PALETAS[pal].c[1][1]); girar(0);
-    anunciar(`${T.pintada} con la paleta ${PALETAS[pal].n}. Puedes deshacerlo.`);
+    pal = st.paleta = p; col = st.color = aPintura(PALETAS[pal].c[1][1]); marca = new Set(); cambio = new Set(); girar(0);
+    const est = estado(pal); anunciar(`${T.pintada} con la paleta ${PALETAS[pal].n}. ${textoEstado(est).replace(/^[✓✗] /, '')}. Puedes deshacerlo.`);
   };
   $('girar').onclick = () => { const t = girar(pulsada() ? st.giro + 1 : 0); $('col-msg').textContent = `${PALETAS[pal].n}: combinación ${st.giro + 1} de ${t}.`; };
   $('probar').onclick = () => { recordar(); st.giro = null; st.colores = alAzar(); guardar(); muestras(); pintar(); $('col-msg').textContent = `Una combinación al azar con los colores de ${PALETAS[pal].n}.`; };
@@ -1941,7 +2189,7 @@ DIBUJO.colorear = function (o) {
   $('cartas').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; prefs.carta = b.dataset.cv;
     if (carta()) { recordar(); for (const k in st.colores) st.colores[k] = aPintura(st.colores[k]); col = st.color = aPintura(col); anunciar(`Colores pasados a la carta ${CARTAS[carta()].nombre}.`); }
-    guardar(); muestras(); pintar();
+    guardar(); listaPaletas(); muestras(); pintar();
   };
   // Lista de la compra: se comparte (móvil) o se copia, con casillas para ir marcando
   $('compra').onclick = async () => {
@@ -1954,7 +2202,7 @@ DIBUJO.colorear = function (o) {
   if (o.otroColor) {
     let OPC = [];
     const opciones = nuevas => {
-      if (!nuevas || !OPC.length) OPC = [{ n: 'El tuyo', cols: { ...st.colores } }, ...PALETAS.map(p => ({ n: p.n, cols: conPaleta(p.c.map(x => x[1])) }))];
+      if (!nuevas || !OPC.length) OPC = [{ n: 'El tuyo', cols: { ...st.colores } }, ...PALETAS.map((p, i) => ({ n: p.n, cols: conPaleta(i) })).filter(x => modo() === 'permitir' || !VECINAS.choques(x.cols, PV).some(([i, j]) => U().de[i] !== U().de[j]))];
       OPC = OPC.filter(x => !x.azar); for (let i = 1; i <= 4; i++) OPC.push({ n: 'Combinación ' + i, cols: alAzar(), azar: true });
       $('cmp-grid').innerHTML = OPC.map((x, i) => `<button class="cmp-op" data-i="${i}" aria-pressed="${i === 0}">${o.mini(x.cols)}<small>${esc(x.n)}</small></button>`).join('');
     };
@@ -1968,6 +2216,34 @@ DIBUJO.colorear = function (o) {
       anunciar(`Elegido: ${x.n}.`);
     };
   }
+  // ---- Piezas vecinas: regla, solo las que cumplen, completar, modo, ver y arreglar choques ----
+  $('regla').onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.r === st.regla) return; st.regla = b.dataset.r; guardar();
+    listaPaletas(); if (pulsada()) girar(0); else { muestras(); pintar(); }
+    anunciar(st.regla === 'vecinas' ? `Las piezas iguales que se tocan van de distinto color. Hacen falta ${minimo().k} colores.` : 'Cada familia de piezas, de un color.');
+  };
+  $('solo').onchange = e => { prefs.soloCumplen = e.target.checked; guardar(); listaPaletas(); muestras(); };
+  $('completar').onclick = () => {
+    const n = completar(); guardar(); listaPaletas(); girar(0);
+    $('col-msg').textContent = n ? `Añadidos a ${PALETAS[pal].n}: ${st.extra[pal].slice(-n).map(x => x[0]).join(', ')}. ${textoEstado(estado(pal)).replace(/^[✓✗] /, '')}.` : 'No hay más colores que añadir.';
+    anunciar($('col-msg').textContent);
+  };
+  $('quitar-extra').onclick = () => { delete st.extra[pal]; guardar(); listaPaletas(); girar(0); $('col-msg').textContent = `${PALETAS[pal].n}: quitados los colores añadidos.`; };
+  $('vec-modo').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; prefs.vecinas = b.dataset.m; guardar(); marca = new Set();
+    $('vec-msg').textContent = { permitir: 'Puedes pintar dos piezas vecinas del mismo color sin avisos.', avisar: 'Si pintas una pieza del color de una vecina, se marca y se avisa.', no: 'No se pinta una pieza del color de una vecina.' }[modo()];
+    muestras(); pintar();
+  };
+  $('ver-choques').onclick = () => { verChoques = !verChoques; if (!verChoques) $('vec-msg').textContent = ''; muestras(); pintar(); if (verChoques) anunciar($('vec-msg').textContent); };
+  $('arreglar').onclick = () => {
+    if (!VECINAS.choques(st.colores, PV).length) { $('vec-msg').textContent = 'No hay piezas vecinas del mismo color: no hay nada que arreglar.'; anunciar($('vec-msg').textContent); return; }
+    const r = VECINAS.arreglar(st.colores, PV, i => igual() ? U().de[i] : 'p' + i, unicos(pal), parecido);
+    recordar(); st.giro = null; st.colores = r.cols; marca = new Set(r.quedan.flat()); cambio = new Set(r.cambiados); guardar(); muestras(); pintar();
+    const nc = new Set(r.cambiados).size, q = r.quedan.length;
+    const f = inevitables(r.quedan);
+    $('vec-msg').textContent = (nc ? `${nc === 1 ? 'Cambiada 1 pieza' : `Cambiadas ${nc} piezas`} (borde de puntos). ` : 'No se ha cambiado ninguna pieza. ') + (q ? `${q === 1 ? 'Queda 1 choque' : `Quedan ${q} choques`} (borde grueso a rayas): ${f === q ? 'son piezas iguales que se tocan y se pintan a la vez; elige la regla «Que no se toquen» o quita «Pintar a la vez todas las piezas iguales»' : 'faltan colores; prueba «Completar la paleta»'}.` : 'Ya no hay piezas vecinas del mismo color.') + (nc ? ' Puedes deshacerlo.' : '');
+    anunciar($('vec-msg').textContent);
+  };
   // ---- Teclado: con «nav», las flechas llevan a la pieza de al lado; si no, a la siguiente o la anterior ----
   const decir = () => anunciar(`Pieza ${sel + 1} de ${caras.length}${st.colores[sel] ? ', pintada de ' + nombreDe(st.colores[sel]) : ', sin pintar'}`);
   dib.addEventListener('click', e => { const p = e.target.closest('.cara'); if (p && p.dataset.i != null) { sel = -1; aqui = null; pintarPieza(+p.dataset.i); } });
@@ -1978,17 +2254,17 @@ DIBUJO.colorear = function (o) {
       if (o.nav) { if (sel < 0) [sel, aqui] = o.nav.inicio(); else { const v = o.nav.vecina(sel, aqui, dir); if (!v) { anunciar('No hay más piezas en esa dirección.'); return; } [sel, aqui] = v; } }
       else sel = sel < 0 ? 0 : (sel + (dir[0] + dir[1] > 0 ? 1 : -1) + caras.length) % caras.length;
       pintar(); decir();
-    } else if ((e.key === 'Enter' || e.key === ' ') && sel >= 0) { e.preventDefault(); pintarPieza(sel); anunciar(`Pieza ${sel + 1} pintada de ${nombreDe(col)}`); }
+    } else if ((e.key === 'Enter' || e.key === ' ') && sel >= 0) { e.preventDefault(); const k = sel; if (pintarPieza(sel) && !marca.size) anunciar(`Pieza ${k + 1} pintada de ${nombreDe(col)}`); }
   });
   dib.addEventListener('blur', () => { if (sel >= 0) { sel = -1; aqui = null; pintar(); } });
-  $('desh').onclick = () => { if (!deshacer.length) return; st.giro = null; st.colores = JSON.parse(deshacer.pop()); guardar(); muestras(); pintar(); };
-  $('borrar').onclick = () => { recordar(); st.giro = null; st.colores = {}; guardar(); muestras(); pintar(); };
+  $('desh').onclick = () => { if (!deshacer.length) return; st.giro = null; st.colores = JSON.parse(deshacer.pop()); marca = new Set(); cambio = new Set(); guardar(); muestras(); pintar(); };
+  $('borrar').onclick = () => { recordar(); st.giro = null; st.colores = {}; marca = new Set(); cambio = new Set(); guardar(); muestras(); pintar(); };
   $('bajar').onclick = async () => {
     $('col-msg').textContent = 'Preparando la imagen…';
     try { const im = o.imagen(), b = await DIBUJO.imagen(im.cuerpo, im.vb, { trazo: im.trazo }); $('col-msg').textContent = await DIBUJO.entregar(b, im.nombre); } catch (e) { $('col-msg').textContent = 'No se ha podido crear la imagen.'; }
   };
   $('a-papel').onclick = () => { location.hash = o.papel; };
-  $('girar').disabled = ng < 2; muestras(); pintar();
+  listaPaletas(); $('girar').disabled = U().n < 2; muestras(); pintar();
   return { pintar, deseleccionar() { sel = -1; aqui = null; } };
 };
 /* ===== Rosetas · pantallas (© 2026 Carlos Moreno Otto) ===== */
@@ -2406,7 +2682,7 @@ DIBUJO.colorear = function (o) {
       vb: () => Rc ? vbCaja(cajaR) : vb(H),
       imagen: () => ({ cuerpo: svgColor(pat, st.colores, st.lineas, -1, H), vb: Rc ? vbCaja(cajaR) : vb(H), nombre: `mosaico-${pat.id}.png` }),
       papel: '#e/' + pat.id + '/papel',
-      nav, otroColor: true,
+      nav, otroColor: true, vecinas: caras.map(c => c.vec),
       mini: cols => `<svg viewBox="${Rc ? vbCaja(cajaR) : vb(H * 0.7)}" aria-hidden="true" focusable="false">${svgColor(pat, cols, st.lineas, -1, H * 0.7)}</svg>`
     });
   }
@@ -2636,6 +2912,7 @@ DIBUJO.colorear = function (o) {
   const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   const VERSION=(q('meta[name="app-version"]')||{}).content||'dev';
   const NOVEDADES=[
+    ["1.14",["🎨 Las paletas dicen si cumplen con el patrón la regla del alicatado (dos piezas que se tocan no llevan el mismo color) y lo reparten sin choques. Arriba, cuántos colores hacen falta como mínimo; abajo, «Solo las paletas que cumplen» cuando a alguna le faltan colores.","＋ «Completar la paleta» añade el color que falta (de la carta de acuarela o de otras paletas), el que más se distingue en claridad; también avisa si dos colores vecinos son muy parecidos.","🖌️ Al retocar, elige qué pasa si dos piezas vecinas quedan del mismo color: Permitir, Avisar (se marca con un borde grueso a rayas) o No dejar (el pincel tacha los colores que chocan).","👁 «Ver choques» marca los sitios con vecinas del mismo color y «🩹 Arreglar choques» los quita cambiando las menos piezas posibles. En Samarcanda, donde hay piezas iguales que se tocan, eliges qué regla manda."]],
     ["1.13",["🔲 Mosaicos rápidos: en Teselar, los botones 1 × 1, 2 × 2, 3 × 3 y 4 × 4 ponen las columnas y las filas de una vez (si las filas van al tresbolillo, las que lo hacen tan alto como ancho)","📏 En papel: «O que quepa justo un mosaico de 2 × 2» (o 1 × 1, 3 × 3, 4 × 4) calcula el tamaño de la pieza para tu papel, da la medida del mosaico y dónde empezarlo, y la plantilla lleva solo esas piezas, centradas"]],
     ["1.12",["🔄 Girar el mosaico: en Teselar y en «En papel» (de 15° en 15°, un cuarto de vuelta o recto). El mismo giro sale en Colorear, en la imagen y en la plantilla del mosaico; con el teclado, las flechas siguen yendo a la pieza de al lado en la pantalla"]],
     ["1.11",["🧩 Teselar › Módulo, en todos los patrones: la pieza del pack, el bloque que se repite sin girarlo ni darle la vuelta (la pieza y su reflejo, o en el Magreb el cuadrado en punta, media pieza) y el módulo mínimo (en Shah Jahan y Karakhanid media pieza; en los demás un triángulo), con sus copias reflejadas rayadas"]],
