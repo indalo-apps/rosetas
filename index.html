@@ -7,7 +7,7 @@
   Rosetas · Mosaicos islámicos con regla y compás (a partir de los Tutorial Packs de Samira Mian)
   © 2026 Carlos Moreno Otto. Todos los derechos reservados.
 -->
-<meta name="app-version" content="1.15">
+<meta name="app-version" content="1.16">
 <meta name="theme-color" content="#1e5a4f" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#13171d" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -688,7 +688,7 @@ const PATRONES = (function () {
     const estrella = poli([...Array(12)].map((_, i) => i % 2 ? pol(0.5 / S3, 120 + 60 * ((i - 1) / 2)) : pol(0.5, 90 + 60 * (i / 2))), true);
     L.push({
       id: 'malaga', n: 1, nombre: 'Seis de la Alcazaba de Málaga', lugar: 'Alcazaba', ciudad: 'Málaga, España', fecha: 'enero de 2021', pack: '#SMPJan21',
-      div: 6, giro: 120, dificultad: 1, radio: 4.5, vista: 1.17, vistaRep: 2.1,
+      div: 6, giro: 120, dificultad: 1, radio: 4.5, roseta: 12, vista: 1.17, vistaRep: 2.1,
       pieza: 'hexágono', borde: poli(hex, true), rep: { v1: P(S3, 0), v2: P(S3 / 2, 1.5) },
       intro: 'Una estrella de seis puntas y tres U dentro de un hexágono que se repite; las líneas pasan de una pieza a otra.',
       pasos: [
@@ -1262,9 +1262,11 @@ if (typeof module !== 'undefined') module.exports = CARAS;
    En lugar de piezas enteras en filas, se eligen rosetas en rombo y se dibujan solo las figuras que las rodean,
    como en los cuadros que recortan el mosaico por su contorno.
    - Centro de una roseta: el de la figura con más lados (la estrella central); si hay varias, la mayor.
+     Si la figura con más lados no es la roseta (en Málaga, el hueco entre las U), el patrón dice cuántos lados tiene: pat.roseta.
    - Lados del rombo: las dos distancias más cortas entre rosetas (no paralelas; iguales si se puede).
    - Entra cada figura cuyo centro está a menos de media distancia entre rosetas de una roseta elegida,
      o dentro del contorno que forman los centros elegidos (así se llena lo de en medio).
+   - Si así las rosetas solo se tocan por un punto (Málaga), también las figuras que hay entre dos rosetas.
    - «Una vuelta más»: también las figuras que tocan por un lado a las de dentro.
    RECORTE.calcular(pat, a, b, vuelta) → { lista: [{ i, d, v, c }], centros, caja: [x0, x1, y0, y1] }
    (i: índice en CARAS.calcular(pat).caras; d: desplazamiento de esa copia; v: vértices ya desplazados). */
@@ -1275,7 +1277,7 @@ const RECORTE = (function () {
   // Red de rosetas del patrón: un centro, los dos lados del rombo y la distancia más corta entre rosetas
   function red(pat) {
     if (cache['r' + pat.id]) return cache['r' + pat.id];
-    const { caras } = CARAS.calcular(pat), max = Math.max(...caras.map(c => c.lados));
+    const { caras } = CARAS.calcular(pat), max = pat.roseta || Math.max(...caras.map(c => c.lados));   // pat.roseta: lados de la roseta si no es la figura con más lados (Málaga)
     const est = caras.filter(c => c.lados === max), Amax = Math.max(...est.map(c => c.A)), ce = est.filter(c => c.A > Amax * 0.999);
     const L = Math.max(G.len(pat.rep.v1), G.len(pat.rep.v2)), cen = [];
     for (const d of CARAS.desplazamientos(pat, 4 * L + 2)) ce.forEach(c => cen.push(G.add(c.c, d)));
@@ -1308,6 +1310,7 @@ const RECORTE = (function () {
     const lejos = Math.max(...centros.map(c => G.len(c))) + 2 * R.min + 2 * Math.max(G.len(pat.rep.v1), G.len(pat.rep.v2));
     const todas = []; for (const d of CARAS.desplazamientos(pat, lejos)) caras.forEach((c, i) => todas.push({ i, d, v: c.v.map(p => G.add(p, d)), c: G.add(c.c, d) }));
     let lista = todas.filter(t => enCasco(t.c) || centros.some(s => G.dist(s, t.c) <= rho));
+    if (!unido(lista)) lista = rellenar(lista, todas, centros);
     if (vuelta) {
       const L = new Set(); lista.forEach(t => t.v.forEach((p, i) => L.add(lado(p, t.v[(i + 1) % t.v.length]))));
       const ya = new Set(lista);
@@ -1316,6 +1319,26 @@ const RECORTE = (function () {
     const xs = lista.flatMap(t => t.v.map(p => p.x)), ys = lista.flatMap(t => t.v.map(p => p.y));
     const res = { lista, centros, caja: [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] };
     return (cache[k] = res);
+  }
+  // Lados de cada figura (claves) y figuras vecinas por un lado
+  const ladosDe = t => t.v.map((p, i) => lado(p, t.v[(i + 1) % t.v.length]));
+  function unido(lista) {
+    const por = new Map(); lista.forEach((t, i) => ladosDe(t).forEach(k => (por.get(k) || por.set(k, []).get(k)).push(i)));
+    const adj = lista.map(() => []); for (const l of por.values()) if (l.length === 2) { adj[l[0]].push(l[1]); adj[l[1]].push(l[0]); }
+    const vis = new Set([0]), cola = [0]; while (cola.length) for (const j of adj[cola.pop()]) if (!vis.has(j)) { vis.add(j); cola.push(j); }
+    return vis.size === lista.length;
+  }
+  // Si las rosetas solo se tocan por un punto (Málaga: estrella con su marco), se añaden las figuras que hay entre dos
+  // rosetas (tocan por un lado a figuras de dos rosetas distintas) y después las que quedan rodeadas por completo.
+  function rellenar(lista, todas, centros) {
+    const ros = t => centros.reduce((m, c, i) => G.dist(c, t.c) < G.dist(centros[m], t.c) ? i : m, 0);
+    const de = new Map(); lista.forEach(t => ladosDe(t).forEach(k => (de.get(k) || de.set(k, new Set()).get(k)).add(ros(t))));
+    const ya = new Set(lista);
+    const entre = todas.filter(t => !ya.has(t) && new Set(ladosDe(t).flatMap(k => [...(de.get(k) || [])])).size >= 2);
+    entre.forEach(t => ya.add(t));
+    const L = new Set(); ya.forEach(t => ladosDe(t).forEach(k => L.add(k)));
+    const rodeadas = todas.filter(t => !ya.has(t) && ladosDe(t).every(k => L.has(k)));
+    return [...lista, ...entre, ...rodeadas];
   }
   // Lados del contorno: los que solo tiene una figura de dentro (para las pruebas y para el borde)
   function contorno(res) {
@@ -3181,6 +3204,7 @@ DIBUJO.colorear = function (o) {
   const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   const VERSION=(q('meta[name="app-version"]')||{}).content||'dev';
   const NOVEDADES=[
+    ["1.16",["🔷 Teselar › Rosetas en rombo ya sale bien en la Alcazaba de Málaga: la roseta es la estrella con su marco y se unen por las figuras de en medio"]],
     ["1.15",["📐 Trazar: medidas en cm sobre el dibujo (abertura del compás en cada circunferencia o arco y los lados de la pieza), que se pueden quitar","🧩 Teselar › «Cómo se forma»: el módulo y sus copias, una a una o todas seguidas, diciendo cómo se gira o se da la vuelta cada una","🪞 Teselar › «Ver las simetrías»: espejos (raya y punto) y centros de giro (óvalo, triángulo, cuadrado o hexágono según el giro)","◇ El módulo y el bloque también con «Rosetas en rombo», recortados por las figuras","📄 En papel: «Módulo para calcar» a tamaño real y marcas para calcar el mosaico (cruz en cada esquina de pieza y círculo en cada roseta)","🎨 Colorear: reflejos un poco más oscuros (las piezas que son la imagen en un espejo de otra)"]],
     ["1.14",["🎨 Las paletas dicen si cumplen con el patrón la regla del alicatado (dos piezas que se tocan no llevan el mismo color) y lo reparten sin choques. Arriba, cuántos colores hacen falta como mínimo; abajo, «Solo las paletas que cumplen» cuando a alguna le faltan colores.","＋ «Completar la paleta» añade el color que falta (de la carta de acuarela o de otras paletas), el que más se distingue en claridad; también avisa si dos colores vecinos son muy parecidos.","🖌️ Al retocar, elige qué pasa si dos piezas vecinas quedan del mismo color: Permitir, Avisar (se marca con un borde grueso a rayas) o No dejar (el pincel tacha los colores que chocan).","👁 «Ver choques» marca los sitios con vecinas del mismo color y «🩹 Arreglar choques» los quita cambiando las menos piezas posibles. En Samarcanda, donde hay piezas iguales que se tocan, eliges qué regla manda."]],
     ["1.13",["🔲 Mosaicos rápidos: en Teselar, los botones 1 × 1, 2 × 2, 3 × 3 y 4 × 4 ponen las columnas y las filas de una vez (si las filas van al tresbolillo, las que lo hacen tan alto como ancho)","📏 En papel: «O que quepa justo un mosaico de 2 × 2» (o 1 × 1, 3 × 3, 4 × 4) calcula el tamaño de la pieza para tu papel, da la medida del mosaico y dónde empezarlo, y la plantilla lleva solo esas piezas, centradas"]],

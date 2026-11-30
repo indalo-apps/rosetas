@@ -93,7 +93,7 @@ const P = id => PAT.find(p => p.id === id);
 }
 // 1.10 · Recortar por rosetas en rombo (Teselar): figuras de dentro, contorno cerrado y rombo de Thatta
 for (const pat of PAT) {
-  const n = pat.id, { caras } = CARAS.calcular(pat), max = Math.max(...caras.map(c => c.lados));
+  const n = pat.id, { caras } = CARAS.calcular(pat), max = pat.roseta || Math.max(...caras.map(c => c.lados));
   for (const [a, b] of [[1, 1], [2, 2], [3, 2]]) {
     const R = RECORTE.calcular(pat, a, b, false), V = RECORTE.calcular(pat, a, b, true);
     comprobar(R.centros.length === a * b, `${n} ${a}×${b}: ${R.centros.length} rosetas`);

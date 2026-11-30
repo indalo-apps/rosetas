@@ -34,7 +34,7 @@ const PATRONES = (function () {
     const estrella = poli([...Array(12)].map((_, i) => i % 2 ? pol(0.5 / S3, 120 + 60 * ((i - 1) / 2)) : pol(0.5, 90 + 60 * (i / 2))), true);
     L.push({
       id: 'malaga', n: 1, nombre: 'Seis de la Alcazaba de Málaga', lugar: 'Alcazaba', ciudad: 'Málaga, España', fecha: 'enero de 2021', pack: '#SMPJan21',
-      div: 6, giro: 120, dificultad: 1, radio: 4.5, vista: 1.17, vistaRep: 2.1,
+      div: 6, giro: 120, dificultad: 1, radio: 4.5, roseta: 12, vista: 1.17, vistaRep: 2.1,
       pieza: 'hexágono', borde: poli(hex, true), rep: { v1: P(S3, 0), v2: P(S3 / 2, 1.5) },
       intro: 'Una estrella de seis puntas y tres U dentro de un hexágono que se repite; las líneas pasan de una pieza a otra.',
       pasos: [
