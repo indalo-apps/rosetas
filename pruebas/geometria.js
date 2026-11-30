@@ -197,5 +197,35 @@ for (const pat of PAT) {
   const sam = PAT.find(p => p.id === 'samarcanda'), Us = V.unidades(CARAS.calcular(sam).caras, CARAS.calcular(sam).caras.map(c => c.vec), 'familia');
   comprobar(Us.juntas.length > 0 && Us.inevitables.length > 0, 'Samarcanda: deberían salir piezas iguales que se tocan');
 }
+// 1.15 · Simetrías, «Cómo se forma» y reflejos: cada espejo y cada centro de giro dejan el dibujo igual; las copias de
+// «Cómo se forma» son las del módulo, con la tinta dentro del módulo; las piezas reflejadas son las de una copia dada la vuelta
+{
+  const muestras2 = segs => segs.flatMap(([a, b]) => { const n = Math.max(2, Math.ceil(G.dist(a, b) / 0.03)); return [...Array(n + 1)].map((_, i) => G.add(a, G.mul(G.sub(b, a), i / n))); });
+  const sobre2 = (S, p) => S.some(([a, b]) => { const d = G.sub(b, a), L = G.len(d); if (L < 1e-12 || Math.abs(G.crs(d, G.sub(p, a))) / L > 1e-5) return false; const t = G.dot(G.sub(p, a), d) / (L * L); return t > -1e-5 && t < 1 + 1e-5; });
+  const esperado = { malaga: [3, [3]], 'alhambra-barca': [4, [2, 4]], thatta: [2, [2]], karakhanid: [2, [2]], samarcanda: [1, []], 'el-cairo': [6, [2, 3, 6]], magrebi: [4, [2, 4]], 'lisboa-rabat': [4, [2, 4]] };
+  for (const pat of PAT) {
+    const n = pat.id, base = CARAS.motivo(pat), todo = CARAS.desplazamientos(pat, 7).flatMap(d => base.map(([a, b]) => [G.add(a, d), G.add(b, d)]));
+    const cerca = p => todo.filter(([a, b]) => Math.hypot(Math.min(a.x, b.x) - p.x, 0) < 9 && G.dist(a, p) + G.dist(b, p) < G.dist(a, b) + 0.2);
+    const S = MODULOS.simetrias(pat, [-1.2, 1.2, -1.2, 1.2]), cen = muestras2(CARAS.tintaDe(pat));
+    const dirs = new Set(S.espejos.map(e => Math.round(e.ang) % 180)).size, ords = [...new Set(S.centros.map(c => c.n))].sort((a, b) => a - b);
+    comprobar(dirs === esperado[n][0] && JSON.stringify(ords) === JSON.stringify(esperado[n][1]), `${n}: simetrías inesperadas (${dirs} direcciones de espejo, giros ${ords})`);
+    // Cada espejo (y cada centro, con su giro más pequeño) deja el dibujo igual
+    let malas = 0;
+    for (const e of S.espejos.slice(0, 6)) { const u = G.sub(e.b, e.a), L = G.len(u), uu = G.mul(u, 1 / L); for (const p of cen) { const w = G.sub(p, e.a), q = G.sub(G.mul(uu, 2 * G.dot(w, uu)), w), r = G.add(e.a, q); if (!sobre2(cerca(r), r)) { malas++; break; } } }
+    for (const c of S.centros.slice(0, 6)) { const a = 2 * Math.PI / c.n; for (const p of cen) { const w = G.sub(p, c.p), r = G.add(c.p, G.P(w.x * Math.cos(a) - w.y * Math.sin(a), w.x * Math.sin(a) + w.y * Math.cos(a))); if (!sobre2(cerca(r), r)) { malas++; break; } } }
+    comprobar(malas === 0, `${n}: ${malas} espejos o centros de giro cambian el dibujo`);
+    // «Cómo se forma»: la primera copia es la unidad; las copias son las del módulo (o la pieza y su reflejo); la tinta, dentro
+    const F = MODULOS.formacion(pat), M = MODULOS.de(pat);
+    comprobar(F.ops.length === (M.minimo ? M.minimo.ops.length : CARAS.copias(pat).length) && F.ops[0].every((x, i) => Math.abs(x - MODULOS.ID[i]) < 1e-12), `${n}: «Cómo se forma» no empieza por la unidad o le faltan copias`);
+    comprobar(F.tinta.length > 0 && F.tinta.every(([a, b]) => [a, b].every(q => F.v.some((v0, i) => true) && Math.abs(q.x) < 3 && Math.abs(q.y) < 3)), `${n}: «Cómo se forma» sin tinta`);
+    if (M.minimo) { const dentroM = q => { let pos = 0, neg = 0; F.v.forEach((a, i) => { const b = F.v[(i + 1) % F.v.length], c = G.crs(G.sub(b, a), G.sub(q, a)); if (c > 1e-7) pos++; else if (c < -1e-7) neg++; }); return !(pos && neg); }; comprobar(F.tinta.every(([a, b]) => dentroM(a) && dentroM(b)), `${n}: la tinta del módulo se sale del módulo`); }
+    // Reflejadas: en las piezas reflejadas (Thatta, Karakhanid, Samarcanda), las de la copia dada la vuelta
+    const R = MODULOS.reflejadas(pat), { caras } = CARAS.calcular(pat);
+    comprobar(R.length === caras.length, `${n}: reflejadas no da una respuesta por pieza`);
+    if (n === 'samarcanda') comprobar(R.filter(Boolean).length > 0.3 * R.length, 'Samarcanda: casi ninguna pieza sale reflejada');
+  }
+  comprobar(PAT.every(p => MODULOS.describe(MODULOS.ID) === 'como está'), 'describe: la identidad');
+  comprobar(/media vuelta/.test(MODULOS.describe(MODULOS.giro(180))) && /espejo vertical/.test(MODULOS.describe(MODULOS.espejo(90))), 'describe: giro o espejo mal dicho');
+}
 console.log(`${ok} comprobaciones bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

@@ -52,7 +52,7 @@ async function axe(p, donde) {
           const m1 = await p.$$eval('#dib .ts-pieza', x => x.length), mr = await p.$$eval('#dib .ts-espejo', x => x.length), mf = await p.$$eval('#dib .ts-fina', x => x.length), cm = await p.textContent('#ts-cuenta'), tx = await p.textContent('#ts-mod-txt');
           const nm = +(cm.match(/^(\d+) módulos/) || [])[1], np2 = +(cm.match(/en (\d+) piezas/) || [])[1], fr = await p.evaluate(i => MODULOS.de(PATRONES.find(x => x.id === i)).minimo.ops.length, id);
           if (!(m1 === 1 && mr >= 1 && mf === np2 && nm === np2 * fr && tx.length > 20)) fallo(`${id}: Teselar › módulo mínimo mal (${m1} marcado, ${mr} reflejos, ${mf} piezas finas, «${cm}»)`); else ok++;
-          await axe(p, `${id}/teselar módulo mínimo (${nombre})`);
+          await p.evaluate(() => scrollTo(0, 0)); await axe(p, `${id}/teselar módulo mínimo (${nombre})`);
         }
         if (mods.includes('bloque')) {
           await p.check('[name="ts-mod"][value="bloque"]'); await p.waitForTimeout(30);
@@ -81,11 +81,27 @@ async function axe(p, donde) {
         if (id === IDS[0]) await axe(p, `${id}/papel 2 × 2 (${nombre})`);
         await p.click('#pt [data-v="radio"]'); await p.goto(URL0 + `#e/${id}/teselar`); await p.waitForTimeout(100);
         await p.click('#ts-rap [data-n="3"]');
+        // 1.15 · Cómo se forma: copia a copia hasta la última; Simetrías: espejos y centros de giro
+        await p.check('[name="ts-ver"][value="formar"]'); await p.waitForTimeout(30);
+        const NF = await p.evaluate(i => MODULOS.formacion(PATRONES.find(x => x.id === i)).ops.length, id);
+        await p.click('#ts-otra'); const f1 = await p.textContent('#ts-n');
+        for (let k = 1; k < NF; k++) await p.click('[data-nf="1"]');
+        const f2 = await p.textContent('#ts-n'), fp = await p.textContent('#ts-paso'), fa = await p.$$eval('#dib .ts-pieza', x => x.length), ft = await p.$$eval('#dib .t1', x => x.length), fm = await p.isHidden('#ts-mos');
+        if (!(f1 === `1 de ${NF}` && f2 === `${NF} de ${NF}` && /Ya está/.test(fp) && fa === 1 && ft > 0 && fm)) fallo(`${id}: «Cómo se forma» mal («${f1}», «${f2}», «${fp}», ${fa} marcada, ${ft} tramos nuevos)`); else ok++;
+        if (id === IDS[0]) await axe(p, `${id}/teselar cómo se forma (${nombre})`);
+        await p.check('[name="ts-ver"][value="mosaico"]'); await p.check('#ts-sim'); await p.waitForTimeout(30);
+        const se = await p.$$eval('#dib .ts-sim', x => x.length), sc = await p.$$eval('#dib .ts-cgiro', x => x.length), stx = await p.textContent('#ts-sim-txt');
+        if (!(se > 0 && (id === 'samarcanda' ? sc === 0 : sc > 0) && /Espejos en/.test(stx))) fallo(`${id}: Ver las simetrías mal (${se} espejos, ${sc} centros, «${stx}»)`); else ok++;
+        await p.uncheck('#ts-sim');
         // 1.10 · Rosetas en rombo: figuras recortadas, más al subir, Colorear igual y vuelta a piezas
         await p.check('[name="ts-forma"][value="rombo"]'); await p.waitForTimeout(50);
         const r0 = await p.$$eval('#dib .t0', x => x.length), c0 = await p.textContent('#ts-cuenta'), oc = await p.isHidden('#ts-piezas');
         await p.click('[data-rb="a"][data-d="1"]'); const r1 = await p.$$eval('#dib .t0', x => x.length), c1 = await p.textContent('#ts-cuenta');
         if (!(oc && r0 > 3 && r1 > r0 && /^4 rosetas/.test(c0) && /^6 rosetas/.test(c1))) fallo(`${id}: Teselar en rombo no recorta bien (${r0} → ${r1} figuras, «${c0}», «${c1}»)`); else ok++;
+        // 1.15 · Módulo también en rombo: se marcan las piezas o módulos, recortados por las figuras
+        if (await p.isHidden('#ts-mod')) fallo(`${id}: en rombo no se puede elegir el módulo`); else ok++;
+        await p.check('#ts-marcar'); const mr0 = await p.$$eval('#dib g[clip-path] .ts-pieza, #dib g[clip-path] .borde, #dib g[clip-path] .ts-espejo', x => x.length);
+        if (!(mr0 > 0)) fallo(`${id}: en rombo no se marcan las piezas`); else ok++;
         await p.click('[data-rb="a"][data-d="-1"]'); await axe(p, `${id}/teselar en rombo (${nombre})`);
         await p.goto(URL0 + `#e/${id}/colorear`); await p.waitForTimeout(150);
         const nc = await p.$$eval('#dib .cara', x => x.length);
@@ -162,11 +178,32 @@ async function axe(p, donde) {
           await p.click('#borrar');
         }
       }
+      if (et === 'colorear' && tema === 'light' && nombre === 'ordenador') {
+        // 1.15: reflejos más oscuros, solo donde hay piezas reflejadas; cambia el color de algunas piezas y nada más
+        const nR = await p.evaluate(i => MODULOS.reflejadas(PATRONES.find(x => x.id === i)).filter(Boolean).length, id);
+        if ((await p.$('#refl-osc') !== null) !== nR > 0) fallo(`${id}: «Reflejos más oscuros» ${nR ? 'no sale' : 'sale sin reflejos'}`); else ok++;
+        if (nR) {
+          await p.click('#paletas button, [data-pal]').catch(() => {}); await p.waitForTimeout(50);
+          const antes = await p.$$eval('#dib .cara', x => x.map(c => c.getAttribute('fill')));
+          await p.check('#refl-osc'); await p.waitForTimeout(50);
+          const despues = await p.$$eval('#dib .cara', x => x.map(c => c.getAttribute('fill')));
+          const cambian = antes.filter((c, i) => c !== despues[i]).length, pint = antes.filter(c => c !== '#fffdf8').length;
+          if (!(antes.length === despues.length && (pint === 0 || (cambian > 0 && cambian < antes.length)))) fallo(`${id}: reflejos más oscuros mal (${cambian} de ${antes.length} cambian, ${pint} pintadas)`); else ok++;
+          await p.uncheck('#refl-osc');
+        }
+      }
       if (et === 'trazar' && tema === 'light' && nombre === 'ordenador') {
         // 1.6: medidas en cada paso, con la figura de partida en el papel en el paso 1
         await p.goto(URL0 + `#e/${id}/trazar`); await p.waitForTimeout(100); await alPrincipio(p); await p.click('#sig');
         const m1 = await p.evaluate(() => { const c = document.getElementById('med-paso'); return [c.hidden, c.textContent, !!c.querySelector('svg[role="img"]')]; });
         if (m1[0] || !/Radio de la circunferencia/.test(m1[1]) || !/Centro/.test(m1[1]) || !m1[2]) fallo(`${id}: el paso 1 no da las medidas ni la figura en el papel`); else ok++;
+        // 1.15: medidas rotuladas sobre el dibujo (el radio del paso 1, en cm) y se pueden quitar
+        // (el primer paso con circunferencia o arco: en el Magreb, el paso 1 es solo una línea)
+        const kc = await p.evaluate(i => PATRONES.find(x => x.id === i).pasos.findIndex(q => (q.cons || []).some(e => e.t === 'c' || e.t === 'k')), id);
+        for (let k = 0; k < kc; k++) await p.click('#sig');
+        const md = await p.$$eval('#dib text.med', x => x.map(t => t.textContent)); await p.uncheck('#ver-med'); const md0 = await p.$$eval('#dib text.med', x => x.length); await p.check('#ver-med');
+        if (!(md.length >= 1 && md.every(t => /^\d+,\d cm$/.test(t)) && md0 === 0)) fallo(`${id}: medidas sobre el dibujo mal (${md}, ${md0} sin ellas)`); else ok++;
+        for (let k = 0; k < kc; k++) await p.click('#ant');
         let marcas = 0; const np = await p.evaluate(i => PATRONES.find(x => x.id === i).pasos.length, id);
         for (let k = 1; k < np; k++) { await p.click('#sig'); if (/Marcas en los lados/.test(await p.textContent('#med-paso'))) marcas++; }
         if (['el-cairo', 'magrebi', 'lisboa-rabat', 'malaga'].includes(id) && !(marcas >= 2)) fallo(`${id}: faltan las marcas en los lados de las líneas guía (${marcas} pasos)`); else ok++;
@@ -195,7 +232,13 @@ async function axe(p, donde) {
           await p.click('#pp button[data-v="A4"]');
           if (!(await p.isHidden('#pdf-a4'))) fallo(`${id}: en A4 sale «En hojas A4»`); else ok++;
         }
-        for (const q of ['mosaico', 'lapiz', 'dibujo']) {
+        // 1.15 · Módulo para calcar (si hay módulo mínimo) y marcas para calcar en el mosaico
+        const hayMod = await p.evaluate(i => !!MODULOS.de(PATRONES.find(x => x.id === i)).minimo, id);
+        if ((await p.$('#pq [data-v="modulo"]') !== null) !== hayMod) fallo(`${id}: «Módulo para calcar» ${hayMod ? 'no sale' : 'sale sin módulo'}`); else ok++;
+        await p.click('#pq [data-v="mosaico"]'); const gu = await p.$$eval('#vista .guias circle', x => x.length);
+        await p.uncheck('#pt-guias'); const gu0 = await p.$$eval('#vista .guias circle', x => x.length); await p.check('#pt-guias');
+        if (!(gu > 0 && gu0 === 0)) fallo(`${id}: marcas para calcar mal (${gu} rosetas con marcas, ${gu0} sin ellas)`); else ok++;
+        for (const q of ['mosaico', 'lapiz', 'dibujo', ...(hayMod ? ['modulo'] : [])]) {
           await p.click(`#pq [data-v="${q}"]`);
           if (await p.isDisabled('#pdf')) { fallo(`${id}: el botón del PDF (${q}) está desactivado`); continue; }
           const tam = await p.evaluate(() => new Promise(ok => { const o = URL.createObjectURL; URL.createObjectURL = b => { ok(b.size); URL.createObjectURL = o; return o.call(URL, b); }; document.getElementById('pdf').click(); }));

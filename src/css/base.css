@@ -102,7 +102,7 @@ h3{font-size:calc(15px * var(--esc));margin:14px 0 6px}
 .leyenda svg{width:34px;height:16px;flex:none;overflow:visible}
 .ops{display:flex;flex-wrap:wrap;gap:6px}
 .fila{display:flex;align-items:center;gap:10px;min-height:44px}
-.fila input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.fila input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--accent)}
 label.fila{cursor:pointer}
 .campo{display:grid;gap:4px}
 .campo input,.campo select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--btn);color:var(--ink);width:100%}
@@ -125,6 +125,11 @@ label.fila{cursor:pointer}
 .ts-ley svg{width:34px;height:16px;flex:none}
 .dib .ts-pieza{fill:var(--d-marca);fill-opacity:.12;stroke:var(--d-marca);stroke-width:3;vector-effect:non-scaling-stroke}
 .dib .ts-fina{fill:none;stroke:var(--d-marca);stroke-width:1;stroke-opacity:.55;vector-effect:non-scaling-stroke}
+.dib .med{fill:var(--ink);stroke:var(--card);paint-order:stroke;font-family:inherit;font-weight:700;stroke-linejoin:round}
+.dib .med-l{fill:none;stroke:var(--d-marca);stroke-width:2;stroke-dasharray:1 3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.dib .ts-sim{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:9 4 2 4;vector-effect:non-scaling-stroke;opacity:.85}
+.dib .ts-cgiro{fill:var(--d-marca);stroke:var(--card);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.dib .ts-centro{fill:none;stroke:var(--ink);stroke-width:2.5;vector-effect:non-scaling-stroke}
 .dib .ts-espejo{fill:url(#ts-rayado);stroke:var(--d-marca);stroke-width:3;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
 /* Ventanas */
 .dlg{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -154,4 +159,4 @@ label.fila{cursor:pointer}
 .ts-forma{border:0;padding:0;margin:12px 0 4px}
 .ts-forma legend{font-weight:700;padding:0;margin-bottom:2px}
 .ts-forma .fila{min-height:44px}
-.ts-forma input[type=radio]{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+.ts-forma input[type=radio]{width:24px;height:24px;flex:none;accent-color:var(--accent)}
